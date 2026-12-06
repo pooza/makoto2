@@ -241,6 +241,24 @@ module Makoto
       assert_equal(2, rows(@tools.call('lookup_precure', {'query' => 'キュアブ'})).size)
     end
 
+    # 🔴 **好きなものは同じ人の行を合わせて渡す**（シャドウの行は空・アルカナの行に「アイス」・#675）。
+    # ⚠ 載っていない人には `favorites` を付けない。
+    def test_lookup_precure_passes_favorites
+      with_favorites = TWO_FORMS.map do |girl|
+        case girl[:girl_name]
+        when 'cure_arcana' then girl.merge(favorites: ['アイス'])
+        when 'cure_arcana_shadow' then girl.merge(favorites: [])
+        else girl
+        end
+      end
+      black = GIRLS.first.merge(favorites: ['ラクロス', ' チョコ ', ''])
+      stub_girls(([black] + GIRLS.drop(1) + with_favorites).to_json)
+
+      assert_equal(['アイス'], rows(@tools.call('lookup_precure', {'query' => 'シャドウ'})).first['favorites'])
+      assert_equal(['ラクロス', 'チョコ'], rows(@tools.call('lookup_precure', {'query' => 'ブラック'})).first['favorites'])
+      assert_false(rows(@tools.call('lookup_precure', {'query' => 'スカイ'})).first.key?('favorites'))
+    end
+
     # ⚠ 姿が 1 つの人には `forms` を付けない。⚠ 変身前の名前か声優が空の行はまとめない（取り違えない）。
     def test_lookup_precure_keeps_single_forms_apart
       stub_girls((GIRLS + [
