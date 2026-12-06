@@ -9,9 +9,9 @@ module Makoto
         @calls = 0
       end
 
-      def tagged_statuses(acct, tag, **)
+      def tagged_statuses(acct, tag, **options)
         @calls += 1
-        @args = [acct, tag]
+        @args = [acct, tag, options]
         raise @error if @error
         return @statuses
       end
@@ -48,7 +48,7 @@ module Makoto
       assert_include(prompt, '2026-11-18（水）06:40　名探偵プリキュア！感謝祭 開催決定（ライブドアニュース）')
       assert_not_include(prompt, 'https://')
       assert_not_include(prompt, '#precure_fun')
-      assert_equal(['mikabot', 'サンクルミエール通信'], service.args)
+      assert_equal(['mikabot', 'サンクルミエール通信'], service.args.first(2))
     end
 
     # 🔴 **見出しの中の指示に従わせない**（データとして渡す）。
@@ -82,6 +82,26 @@ module Makoto
 
       assert_equal('https://news.example/a', ChatNews.link_of({'content' => content}))
       assert_nil(ChatNews.link_of({'content' => '<p>リンクなし</p>'}))
+      # ⚠ http の記事は読まない（#701 の緑）。
+      assert_nil(ChatNews.link_of({'card' => {'url' => 'http://card.example/'},
+                                   'content' => '<p><a href="http://news.example/a">news</a></p>'}))
+    end
+
+    # ⚠ **出典の括弧まで写されても当たる**（#701）。
+    def test_find_ignores_the_source_in_brackets
+      news = ChatNews.new(service: FakeService.new([headline('名探偵プリキュア！感謝祭 開催決定', 'A', hours_ago: 1)]))
+
+      assert_equal('https://example.com/a', news.find('感謝祭 開催決定（A）', NOW).url)
+      assert_equal('https://example.com/a', news.find('感謝祭 開催決定 (A)', NOW).url)
+    end
+
+    # 🔴 **見出し自体の括弧は落とさない**（新しい「（大阪）」を選ばない・PR #726 の Codex の P2）。
+    def test_find_keeps_brackets_of_the_headline
+      statuses = [headline('感謝祭（大阪）', 'A', hours_ago: 1), headline('感謝祭（東京）', 'B', hours_ago: 2)]
+      news = ChatNews.new(service: FakeService.new(statuses))
+
+      assert_equal('感謝祭（東京）', news.find('感謝祭（東京）', NOW).title)
+      assert_equal('感謝祭（東京）', news.find('（東京）', NOW).title)
     end
 
     def test_find_matches_a_part_of_the_headline
@@ -141,12 +161,58 @@ module Makoto
       assert_equal([{'id' => '1'}], ChatNews::Source.new.tagged_statuses('@mikabot', 'サンクルミエール通信'))
     end
 
+    # 2 件のページ（`from` から下へ・`hours` 時間前から 1 時間ずつ古く）。
+    def stub_page(query, from, hours)
+      body = (0...2).map {|i| {'id' => (from - i).to_s, 'created_at' => (NOW - ((hours + i) * 3600)).utc.iso8601}}
+      stub_request(:get, 'https://news.example/api/v1/accounts/42/statuses')
+        .with(query: hash_including(query))
+        .to_return(status: 200, body: body.to_json, headers: {'Content-Type' => 'application/json'})
+    end
+
+    # 🔴 **`days` に届くまでページをめくる**（1 ページでは 3 日に届かない・#730）。⚠ `max_pages` で止める。
+    def test_source_pages_until_since
+      config['/chat/news/url'] = 'https://news.example'
+      stub_request(:get, 'https://news.example/api/v1/accounts/lookup?acct=mikabot')
+        .to_return(status: 200, body: {id: '42'}.to_json, headers: {'Content-Type' => 'application/json'})
+      stub_page({'limit' => '2'}, 100, 1)
+      stub_page({'max_id' => '99'}, 98, 30)
+      stub_page({'max_id' => '97'}, 96, 80)
+      source = ChatNews::Source.new
+
+      # 2 ページ目に 24 時間より古いものがあるので、そこで止める。
+      ids = source.tagged_statuses('mikabot', 'tag', limit: 2, since: NOW - (24 * 3600), max_pages: 5).map {|s| s['id']}
+
+      assert_equal(['100', '99', '98', '97'], ids)
+      # ⚠ `max_pages` で止める・`since` が無ければ 1 ページ。
+      assert_equal(2, source.tagged_statuses('mikabot', 'tag', limit: 2, since: NOW - (999 * 3600), max_pages: 1).size)
+      assert_equal(2, source.tagged_statuses('mikabot', 'tag', limit: 2).size)
+    end
+
+    # ⚠ 引くときに、`days` ぶんの起点と `max_pages` を渡す。
+    def test_statuses_are_fetched_for_the_days
+      config['/chat/news/days'] = 3
+      config['/chat/news/max_pages'] = 5
+      service = FakeService.new([headline('見出し', 'A', hours_ago: 1)])
+      ChatNews.new(service:).to_prompt(NOW)
+
+      assert_equal({since: NOW - (3 * 24 * 3600), max_pages: 5}, service.args.last)
+    end
+
     def test_source_returns_nothing_for_an_unknown_account
       config['/chat/news/url'] = 'https://news.example'
       stub_request(:get, 'https://news.example/api/v1/accounts/lookup?acct=nobody')
         .to_return(status: 200, body: {error: 'not found'}.to_json, headers: {'Content-Type' => 'application/json'})
 
       assert_empty(ChatNews::Source.new.tagged_statuses('nobody', 'tag'))
+    end
+
+    # 🔴 **JSON でない 200 は失敗として上げる**（黙って「見出し 0 件」を覚えない・#701）。
+    def test_source_raises_on_a_non_json_lookup
+      config['/chat/news/url'] = 'https://news.example'
+      stub_request(:get, 'https://news.example/api/v1/accounts/lookup?acct=mikabot')
+        .to_return(status: 200, body: '<html>maintenance</html>', headers: {'Content-Type' => 'text/html'})
+
+      assert_raise(Ginseng::GatewayError) {ChatNews::Source.new.tagged_statuses('mikabot', 'tag')}
     end
 
     def test_a_failure_returns_nil_and_backs_off

@@ -1,11 +1,11 @@
 GIT
   remote: https://github.com/pooza/ginseng-core.git
-  revision: 31af283534123caf0d9c88c16dd122748cfdd99c
-  tag: v7.1.0
+  revision: bff4d564484d9815fac54b1ee1b72f3646749303
+  tag: v7.2.0
   specs:
-    ginseng-core (7.1.0)
+    ginseng-core (7.2.0)
       activesupport (>= 8.1.2.1)
-      addressable (>= 2.9.0)
+      addressable (>= 2.10.0)
       cgi (>= 0.4.2)
       csv
       date (>= 3.2.1)
@@ -14,7 +14,7 @@ GIT
       facets
       fileutils (~> 1.7.0)
       find
-      httparty (>= 0.24.0)
+      httparty (>= 0.25.1)
       json-schema
       mail (>= 2.5.5)
       net-protocol
@@ -34,19 +34,19 @@ GIT
 
 GIT
   remote: https://github.com/pooza/ginseng-fediverse.git
-  revision: 1fb69124a62cff6a57afaa088a34c1687330f927
-  tag: v9.0.0
+  revision: 4a02f02a527533dbdf4862a6c2d3d199db473667
+  tag: v10.0.1
   specs:
-    ginseng-fediverse (9.0.0)
+    ginseng-fediverse (10.0.1)
       ginseng-core (>= 2.1.0)
 
 GIT
   remote: https://github.com/pooza/ginseng-style.git
-  revision: 127c2854e76811eeec41e21c7bf262b4a527d2b7
-  ref: 127c2854e76811eeec41e21c7bf262b4a527d2b7
+  revision: 19506d0db19443974867f03849b6be1fcadf9c9e
+  ref: 19506d0db19443974867f03849b6be1fcadf9c9e
   specs:
-    ginseng-style (1.1.15)
-      rubocop (~> 1.92.0)
+    ginseng-style (1.1.16)
+      rubocop (~> 1.93.0)
       rubocop-minitest (~> 0.41.0)
       rubocop-performance (~> 1.27.0)
       rubocop-rake (~> 0.7.1)
@@ -67,7 +67,7 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
-    addressable (2.9.2)
+    addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
     anthropic (2.3.0)
       base64 (~> 0.1)
@@ -101,7 +101,7 @@ GEM
       et-orbi (~> 1.4)
       raabro (~> 1.4)
     hashdiff (1.2.1)
-    httparty (0.24.2)
+    httparty (0.25.1)
       csv
       mini_mime (>= 1.0.0)
       multi_xml (>= 0.5.2)
@@ -171,7 +171,7 @@ GEM
     regexp_parser (2.12.0)
     resolv (0.8.1)
     rexml (3.4.4)
-    rubocop (1.92.2)
+    rubocop (1.93.0)
       json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
       lint_roller (~> 1.1.0)
@@ -179,12 +179,14 @@ GEM
       parser (>= 3.3.0.2)
       rainbow (>= 2.2.2, < 4.0)
       regexp_parser (>= 2.11.3, < 3.0)
-      rubocop-ast (>= 1.49.0, < 2.0)
+      rubocop-ast (>= 1.54.0, < 2.0)
       ruby-progressbar (~> 1.7)
       unicode-display_width (>= 2.4.0, < 4.0)
-    rubocop-ast (1.50.0)
+    rubocop-ast (1.54.0)
+      ast (~> 2.4)
       parser (>= 3.3.7.2)
-      prism (~> 1.7)
+      prism (>= 1.7)
+      racc
     rubocop-minitest (0.41.0)
       lint_roller (~> 1.1)
       rubocop (>= 1.89.0, < 2.0)
@@ -276,7 +278,7 @@ DEPENDENCIES
 
 CHECKSUMS
   activesupport (8.1.4.1) sha256=16ac4f341ca65c85a1fcdb8ac73f68891aae9e3c4a6f9c3a27daed8b00017ed7
-  addressable (2.9.2) sha256=9117c7e7d6ee07230e75ce41fb9401ae55354dc654fcd0e862ba41d539e9a610
+  addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
   anthropic (2.3.0) sha256=6b863da7bf40ca5f5416beb45ac0ecf779fd979ce66b3a37d3b6b9ef17479900
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
@@ -297,11 +299,11 @@ CHECKSUMS
   fileutils (1.7.3) sha256=57271e854b694a87755d76f836f5c57b2c9538ebbaf4b2154bb66addf15eb5da
   find (0.2.0) sha256=9aabac9dbbea3fdd23781f79a2fd626166e57dab349aaec449400811b40c371b
   fugit (1.13.0) sha256=a4f093fce740da52f216740a5041e2a594ea763cdb89e8b2754ca4399634ab18
-  ginseng-core (7.1.0)
-  ginseng-fediverse (9.0.0)
-  ginseng-style (1.1.15)
+  ginseng-core (7.2.0)
+  ginseng-fediverse (10.0.1)
+  ginseng-style (1.1.16)
   hashdiff (1.2.1) sha256=9c079dbc513dfc8833ab59c0c2d8f230fa28499cc5efb4b8dd276cf931457cd1
-  httparty (0.24.2) sha256=8fca6a54aa0c4aa4303a0fd33e5e2156175d6a5334f714263b458abd7fda9c38
+  httparty (0.25.1) sha256=354f84b766f9a3e077d64fc8b61a71c88e7c8a890eac4178d30d3269458c1dc5
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
   json (3.0.2) sha256=8e6d7e7b11384c21230430cef90b71f14849a34a1f4452796670f7c981bd19df
   json-schema (6.2.0) sha256=e8bff46ed845a22c1ab2bd0d7eccf831c01fe23bb3920caa4c74db4306813666
@@ -340,8 +342,8 @@ CHECKSUMS
   regexp_parser (2.12.0) sha256=35a916a1d63190ab5c9009457136ae5f3c0c7512d60291d0d1378ba18ce08ebb
   resolv (0.8.1) sha256=7452071b413d0b63054654e4646f07dc717f3e5d3ed1c7dfaf34f7f054d13027
   rexml (3.4.4) sha256=19e0a2c3425dfbf2d4fc1189747bdb2f849b6c5e74180401b15734bc97b5d142
-  rubocop (1.92.2) sha256=14fb31eed143a0dc6f78186c550c1715e81cd38f59d05d1165050e445c1f5382
-  rubocop-ast (1.50.0) sha256=b9ca88300da0803ee222ad20cdb30494c0a784eed06fdc35d254b06d662788db
+  rubocop (1.93.0) sha256=cb675628d17fe21dfab42f84848040ca2785c22ee4df41c888bfc404f3e74684
+  rubocop-ast (1.54.0) sha256=11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1
   rubocop-minitest (0.41.0) sha256=c15bfe00134a30c8a00ce670b07ecc80440455ba277b8682cf0d515c98ee7426
   rubocop-performance (1.27.0) sha256=eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce
   rubocop-rake (0.7.1) sha256=3797f2b6810c3e9df7376c26d5f44f3475eda59eb1adc38e6f62ecf027cbae4d
