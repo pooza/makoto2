@@ -21,6 +21,7 @@ disable-model-invocation: true
    gh api repos/pooza/makoto2/dependabot/alerts -X GET -f state=open --jq 'length'
    ```
 
+   ⚠ develop で直したアラートは、ここではまだ open と出る（既定のブランチ `main` を見るため）。bundler-audit と develop の lock で説明が付けば先へ進み、10. で数え直す。
    ⚠ Dependabot だけでは足りない（`open-pull-requests-limit: 0`）。⚠ 週次の `audit.yml` は `main` に入るまで動かない — **新しく足した `schedule` のワークフローは、マージ後に `workflow_dispatch` で緑 / 赤 / 赤の 3 回を当てる**（→ docs）
 4. **ステージング検証**（省略不可）: [deploy スキル](../deploy/SKILL.md) で `bydo` に当て、変えた機能を実機で踏む（下見・異常系を作って踏ませる → docs「モンキーテストは実機で当てる」）。
 
@@ -65,7 +66,13 @@ disable-model-invocation: true
    ```
 
 9. **本番へデプロイ**: [deploy スキル](../deploy/SKILL.md) で `rubicon` に当てる（時刻の門・実況の時間・本番の下見まで）。1. で残した「本番はデプロイで当てる」Issue はここで当てて閉じる。⚠ `0.9` は本番で `track import` が流れたあと `restart` まで
-10. **箱を空にして閉じる** — その箱の Issue を 1 件残らず「クローズ」か「他の箱へ移動」にする。結果は Issue のコメントに書く（会話に置かない）。日付でしか確かめられないものは日付の箱へ。重みは:
+10. **箱を空にして閉じる** — 🔴 **先に、3. で open だった Dependabot のアラートを数え直す**（アラートは既定のブランチ `main` を見るので、develop で直した分はマージの後でしか消えない）。0 にならなければ、残ったものを報告して止まる。アラートを閉じることが完了条件の Issue は、0 を見てから閉じる（2026-12-07・#736 で手順に無かった）:
+
+    ```sh
+    gh api repos/pooza/makoto2/dependabot/alerts -X GET -f state=open --jq 'length'
+    ```
+
+    その箱の Issue を 1 件残らず「クローズ」か「他の箱へ移動」にする。結果は Issue のコメントに書く（会話に置かない）。日付でしか確かめられないものは日付の箱へ。重みは:
 
     ```sh
     .claude/skills/sync/scripts/milestones.sh
