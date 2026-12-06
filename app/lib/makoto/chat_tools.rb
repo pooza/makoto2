@@ -6,7 +6,7 @@ module Makoto
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
   # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順） |
-  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優 |
+  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの |
   # | `read_news` | サンクルミエール通信の記事（増子が配信した URL だけ・#654 → `ChatArticle`） | 記事の題・本文の始め |
   #
   # ⚠ **少ないほど誤用が減る**ので、作品を引く道具は持たせない — cure-api の `/series` は作品名しか返さず
@@ -26,6 +26,7 @@ module Makoto
     include Package
     include ChatLookup
     include ChatCureLists
+    include ChatPrecure
 
     # cure-api を引かずにいるあいだの失敗（→ クラスの冒頭）。
     class BackingOff < StandardError; end
@@ -70,6 +71,7 @@ module Makoto
           プリキュアを名前で引く（キュアの名前・変身前の名前・声優の名前のどれか）。最大 #{PRECURE_LIMIT} 人。
           ドキドキ！プリキュア以外のプリキュアの名前が話に出たら、話す前にこれで引く。
           forms があれば、そこに並んだ名前はどれも同じ人の別の姿。
+          favorites はその人の好きなもの・趣味（載っている人だけ）。
         TEXT
         input_schema: {
           type: 'object',
@@ -170,14 +172,16 @@ module Makoto
         end
       end
       return hits.uniq {|girl| person_key(girl)}.first(PRECURE_LIMIT).map do |girl|
-        forms = forms_of(girl)
+        same = same_person(girl)
+        forms = same.map {|other| other['precure_name']}
         {
           precure: girl['precure_name'],
           name: girl['human_name'],
           cast: girl['cast_name'],
           forms: forms.size > 1 ? forms : nil,
+          favorites: favorites_of(same),
           # 🔴 **cure-api の `title` は作品名ではなく称号**（「光の使者」など・101 人中 25 人）なので渡さない。
-          # ⚠ 作品名と取り違えて答えていた（v1.2.0 のリリース前レビューの赤）。作品名は #675（cure-api#400）の後。
+          # ⚠ 作品名と取り違えて答えていた（v1.2.0 のリリース前レビューの赤）。作品名・名乗りなどは #738（cure-api#400）の後。
         }.compact
       end
     end
@@ -251,18 +255,6 @@ module Makoto
 
     def girls
       return list('girls')
-    end
-
-    # 同じ人かを決める組（変身前の名前と声優）。🔴 **名前で決め打ちしない**（新しい作品で増えても追いつく・#707）。
-    # ⚠ どちらかが空の行はまとめない（取り違えるより、別の人として返す）。
-    def forms_of(girl)
-      key = person_key(girl)
-      return girls.select {|other| person_key(other) == key}.map {|other| other['precure_name']}
-    end
-
-    def person_key(girl)
-      key = [girl['human_name'], girl['cast_name']].map {|value| CureApiService.normalize(value)}
-      return key.none?(&:empty?) ? key : [girl['girl_name'] || girl['precure_name']]
     end
 
     def escape_like(value)
