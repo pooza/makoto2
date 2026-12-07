@@ -83,8 +83,9 @@ module Makoto
       assert_equal('https://news.example/a', ChatNews.link_of({'content' => content}))
       assert_nil(ChatNews.link_of({'content' => '<p>リンクなし</p>'}))
       # ⚠ http の記事は読まない（#701 の緑）。
-      assert_nil(ChatNews.link_of({'card' => {'url' => 'http://card.example/'},
-                                   'content' => '<p><a href="http://news.example/a">news</a></p>'}))
+      plain = {'card' => {'url' => 'http://card.example/'}, 'content' => '<p><a href="http://news.example/a">news</a></p>'}
+
+      assert_nil(ChatNews.link_of(plain))
     end
 
     # ⚠ **出典の括弧まで写されても当たる**（#701）。
@@ -196,6 +197,23 @@ module Makoto
       ChatNews.new(service:).to_prompt(NOW)
 
       assert_equal({since: NOW - (3 * 24 * 3600), max_pages: 5}, service.args.last)
+    end
+
+    # 🔴 **ページめくり全体に締め切りを置く**（1 回の待ちごとではなく・#742）。
+    def test_source_gives_up_at_the_deadline
+      config['/chat/news/url'] = 'https://news.example'
+      stub_request(:get, 'https://news.example/api/v1/accounts/lookup?acct=mikabot').to_return do
+        sleep(0.5)
+        {status: 200, body: {id: '42'}.to_json, headers: {'Content-Type' => 'application/json'}}
+      end
+      original = ChatNews::Source::DEADLINE
+      ChatNews::Source.send(:remove_const, :DEADLINE)
+      ChatNews::Source.const_set(:DEADLINE, 0.1)
+
+      assert_raise(Ginseng::GatewayError) {ChatNews::Source.new.tagged_statuses('mikabot', 'tag')}
+    ensure
+      ChatNews::Source.send(:remove_const, :DEADLINE)
+      ChatNews::Source.const_set(:DEADLINE, original)
     end
 
     def test_source_returns_nothing_for_an_unknown_account

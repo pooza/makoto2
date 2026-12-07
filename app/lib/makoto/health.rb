@@ -49,6 +49,9 @@ module Makoto
 
     # LLM の API が何回続けて落ちたら言うか（#611）。⚠ 1〜2 回は一時的な不調でありうる。
     CHAT_FAILURE_LIMIT = 3
+    # 記憶（自分の最近の投稿）が何回続けて引けなかったら言うか（#701）。⚠ 1 回の取りこぼしで数時間残さない。
+    # ⚠ いまは `CHAT_FAILURE_LIMIT` と同じ数だが、数えているものが違うので分けておく（#742）。
+    CHAT_MEMORY_FAILURE_LIMIT = 3
 
     attr_reader :daemon
 
@@ -264,9 +267,9 @@ module Makoto
       results.push("followers have not been loaded since #{unloaded.getlocal.iso8601}") if unloaded
       # 🔴 **記憶（自分の投稿）が引けない**（#680 の B4）。⚠ その間は「いま」だけで答えている。
       # ⚠ 記憶を切っている間は出さない（引き直さないので痕跡が消えず、出たまま残っていた・v1.2.0 のリリース前レビューの黄）。
-      # ⚠ 続けて `CHAT_FAILURE_LIMIT` 回引けなかったときだけ（1 回の取りこぼしで数時間残さない・#701）。
+      # ⚠ 続けて `CHAT_MEMORY_FAILURE_LIMIT` 回引けなかったときだけ（1 回の取りこぼしで数時間残さない・#701）。
       forgotten = Heartbeat.chat_memory_unavailable_since if config['/chat/memory/enabled'] == true
-      if forgotten && Heartbeat.chat_memory_failures >= CHAT_FAILURE_LIMIT
+      if forgotten && Heartbeat.chat_memory_failures >= CHAT_MEMORY_FAILURE_LIMIT
         results.push("chat memory has been unavailable since #{forgotten.getlocal.iso8601}")
       end
       # 🔴 **取りこぼしに追いつけていない**（#610・v1.0.1 のリリース前レビュー）。⚠ その間は起点が止まっている。

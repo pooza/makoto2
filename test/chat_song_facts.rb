@@ -111,5 +111,19 @@ module Makoto
 
       assert_equal([Sequel::DatabaseError], reported)
     end
+
+    # ⚠ **曲の話でない返事がはさまっても、落ちている印は戻らない**（DB に触れていないので・#742）。
+    def test_a_reply_without_titles_keeps_the_failure
+      broken = Object.new
+      def broken.dataset = raise(Sequel::DatabaseError, 'gone')
+      facts = ChatSongFacts.new(tracks: broken)
+      reported = []
+      facts.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
+      song = [{role: 'user', content: nowplaying('HEART GOES ON')}]
+      chat = [{role: 'user', content: 'こんにちは'}]
+      [song, chat, song].each {|messages| facts.to_prompt(messages)}
+
+      assert_equal([Sequel::DatabaseError], reported)
+    end
   end
 end

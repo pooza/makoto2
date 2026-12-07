@@ -79,13 +79,14 @@ module Makoto
         sleep(0.5)
         html_response
       end
+      original = ChatArticle::READ_DEADLINE
       ChatArticle.send(:remove_const, :READ_DEADLINE)
       ChatArticle.const_set(:READ_DEADLINE, 0.1)
 
       assert_raise(Ginseng::GatewayError) {article.read('https://news.example/slow')}
     ensure
       ChatArticle.send(:remove_const, :READ_DEADLINE)
-      ChatArticle.const_set(:READ_DEADLINE, 10)
+      ChatArticle.const_set(:READ_DEADLINE, original)
     end
 
     def test_read_fetches_html
@@ -116,6 +117,16 @@ module Makoto
       assert_raise(Ginseng::GatewayError) {article.read('http://127.0.0.1/admin')}
       assert_raise(Ginseng::GatewayError) {article.read('https://news.example/r')}
       assert_not_requested(:get, 'http://127.0.0.1/admin')
+    end
+
+    # 🔴 **リダイレクトで http へ落ちる先には行かない**（公開のホストでも・#742）。
+    def test_read_refuses_a_redirect_to_http
+      stub_request(:get, 'https://news.example/r')
+        .to_return(status: 301, headers: {'Location' => 'http://news.example/a'})
+      plain = stub_request(:get, 'http://news.example/a').to_return(html_response)
+
+      assert_raise(Ginseng::GatewayError) {article.read('https://news.example/r')}
+      assert_not_requested(plain)
     end
   end
 end
