@@ -47,21 +47,23 @@ module Makoto
       exit 1
     end
 
-    # 🔴 **辞書へ載せるかを決めるのは人**（最初の何回かはオーナーに見せる・#565）。⚠ スプレッドシートには書かない。
-    option :all, type: :boolean, default: false, desc: 'キャラクター名義と作品名も出す'
+    # 🔴 **辞書へ載せるかを決めるのは人**（最初の何回かはオーナーに見せる・#565）。⚠ このコマンドはスプレッドシートにも
+    # 判断済みの表にも書かない（書くのは人か、セッションが手で）。
+    option :all, type: :boolean, default: false, desc: '判断済み・キャラクター名義・作品名も出す'
     desc 'singers', '歌手辞書（cure-api の /singers）に当たらない名義を、曲数の多い順に出す（#565）'
     def singers
       finder = SingerCandidates.new
       groups = finder.exec.group_by(&:kind)
       # 🔴 **/girls が引けなかったことは一覧の先頭で言う**（キャラクター名義の一部が候補に混ざる・#742）。
       puts '⚠ cure-api の /girls が引けませんでした。キャラクター名義の一部が候補に混ざっています' unless finder.girls_available?
-      groups.each do |kind, items|
-        next unless options[:all] || kind == 'candidate'
-        puts "## #{SingerCandidates::LABELS.fetch(kind)}: #{items.size} 件"
-        items.each {|item| puts [item.count, item.name, item.example].join("\t")}
-      end
+      print_singers(groups)
+      # ⚠ 判断済みの表に書いたのに曲データに出てこない名前は、消してよい合図（#565）。
+      finder.unused_reviewed.each {|name| puts "⚠ 判断済みの表にあるが、曲データに出てこない: #{name}"}
     rescue Sequel::DatabaseError => e
       warn "読めませんでした。先に `rake migration:run` を実行してください: #{error_message(e)}"
+      exit 1
+    rescue Ginseng::ValidateError => e
+      warn "判断済みの表が読めません: #{error_message(e)}"
       exit 1
     rescue Ginseng::GatewayError, Ginseng::ConfigError => e
       # 🔴 **辞書が引けなければ止める**（全員を候補に出して終了コード 0 にしない・#742）。
@@ -70,6 +72,14 @@ module Makoto
     end
 
     private
+
+    def print_singers(groups)
+      groups.each do |kind, items|
+        next unless options[:all] || kind == 'candidate'
+        puts "## #{SingerCandidates::LABELS.fetch(kind)}: #{items.size} 件"
+        items.each {|item| puts [item.count, item.name, item.example].join("\t")}
+      end
+    end
 
     # ⚠ 行数と曲数を必ず並べて出す。同じ曲が名義違いで複数行あるので、行数だけ見ると
     # 「8 時間の枠が埋まる」と誤解する（→ #13）。
