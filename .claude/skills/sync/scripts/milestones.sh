@@ -30,3 +30,12 @@ gh api --paginate "repos/$repo/milestones?state=all&per_page=100" --jq '.[] | "\
     [ "$described" != - ] && [ "$described" != "$weight" ] && mark="$mark ⚠ 説明文が実測と違う"
     printf '%-10s %-6s %s %s 説明文=%s%s\n' "$title" "$state" "$measured" "${row:-表=（行なし）}" "$described" "$mark"
   done | sort -V
+
+# 🔴 open の Issue は「箱がある」か「on-hold」のどちらか（2026-12-07）。⚠ サイズのラベルも要る（重みが数えられない）。
+gh issue list --repo "$repo" --state open --limit 500 --json number,title,milestone,labels --jq '
+  .[] | (.labels | map(.name)) as $l
+  | if (.milestone == null and ($l | index("on-hold") | not)) then "⚠ 箱も on-hold も無い: #\(.number) \(.title)"
+    elif ($l | any(startswith("size:")) | not) then "⚠ サイズのラベルが無い: #\(.number) \(.title)"
+    else empty end'
+held=$(gh issue list --repo "$repo" --state open --label on-hold --limit 500 --json number --jq 'map("#\(.number)") | join(" ")')
+echo "on-hold: ${held:-なし}"
