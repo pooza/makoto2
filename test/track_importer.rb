@@ -336,6 +336,53 @@ module Makoto
       end
     end
 
+    # ⚠ **名義の訂正表だけを足した一時ディレクトリで見る**（#565・`with_corrections` と同じ形）。
+    def with_artists(entries)
+      Dir.mktmpdir do |dir|
+        [TrackImporter::DAILY, TrackImporter::LIVE].each do |name|
+          FileUtils.cp(File.join(track_fixture_dir, name), File.join(dir, name))
+        end
+        File.write(File.join(dir, TrackImporter::ARTISTS), entries.to_yaml)
+        yield dir
+      end
+    end
+
+    # 🔴 **供給元の名義の誤記を正す**（#565）。⚠ **曲名と同じく `from` が一致したときだけ** — 一致しなく
+    # なったら正さずに警告を残す（その行はもう消せる）。⚠⚠ **表に無い行の名義は 1 文字も変わらない。**
+    def test_artist_is_corrected
+      with_artists([correction(1010, 'テスト歌手', '正しい歌手')]) do |dir|
+        db = empty_db
+
+        assert_empty(import_with_warnings(dir, db, 'artist'))
+        assert_equal('正しい歌手', db[:track][id: 1010][:artist_name])
+        assert_equal('テスト歌手', db[:track][id: 1003][:artist_name])
+      end
+      with_artists([correction(1010, '別の誤記', '正しい歌手')]) do |dir|
+        db = empty_db
+        warnings = import_with_warnings(dir, db, 'artist')
+
+        assert_equal('テスト歌手', db[:track][id: 1010][:artist_name])
+        assert_equal(['unknown'], warnings.map {|warning| warning[:state]})
+      end
+      with_artists([{'id' => '1010', 'from' => 'テスト歌手', 'to' => '正しい歌手'}]) do |dir|
+        assert_raise(Ginseng::ValidateError) {TrackImporter.new(dir, db: empty_db, soundtrack: soundtrack_without_singers).exec}
+      end
+    end
+
+    # 🔴 **配っている名義の訂正表の全行が、いまの普段用の曲データにそのまま当たること**（#565）。
+    def test_the_shipped_artist_table_applies
+      dir = File.join(Environment.dir, config['/track/dir'])
+      rows = JSON.parse(File.read(File.join(dir, TrackImporter::DAILY)), symbolize_names: true)
+        .to_h {|row| [row[:trackId], row]}
+      entries = YAML.safe_load_file(File.join(dir, TrackImporter::ARTISTS),
+        permitted_classes: [Date], symbolize_names: true)
+
+      assert_false(entries.empty?)
+      entries.each do |entry|
+        assert_equal(entry[:from], rows.fetch(entry[:id])[:artistName], entry[:id])
+      end
+    end
+
     # 🔴 **曲データに無い `id` の行を残す**（#317）。⚠ **別名表・語りの表の `unused` と同じ合図。**
     def test_unused_correction_and_kind_entries_are_reported
       with_corrections([{'id' => 9999, 'from' => 'a', 'to' => 'b'}]) do |dir|
