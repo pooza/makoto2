@@ -41,7 +41,11 @@ module Makoto
     # @param messages [Array<Hash>] `{role:, content:}` の並び（→ `ChatThread#messages`）
     # @return [String, nil] ⚠ **渡すものが無ければ nil**
     def to_prompt(messages)
-      facts = facts_of(messages)
+      pairs = pairs_in(messages)
+      # ⚠ **曲の話でない返事は DB に触れないので、落ちている印を戻さない**（戻すと、曲の話の合間に 1 通はさまる
+      # たびに Sentry へまた送る・#742）。
+      return nil if pairs.empty?
+      facts = facts_for(pairs)
       @failing = false
       return nil if facts.empty?
       lines = ['## 話題の曲の名義（曲データ）', '', LEAD, '']
@@ -59,12 +63,7 @@ module Makoto
 
     # @return [Array<Fact>]
     def facts_of(messages)
-      pairs = messages.flat_map {|message| pairs_of(message[:content].to_s)}
-      # ⚠ 同じ曲が何度か出たら、新しい投稿の名義で比べる（PR #688 の Codex の P2）。
-      pairs = pairs.reverse.uniq {|title, _| TrackImporter.dedupe_key(title)}.first(MAX_TITLES)
-      facts = pairs.filter_map {|title, posted| fact(title, posted)}
-      logger.info(chat: 'song_facts', titles: pairs.size, facts: facts.size) if pairs.any?
-      return facts
+      return facts_for(pairs_in(messages))
     end
 
     def self.normalize_artist(name)
@@ -72,6 +71,19 @@ module Makoto
     end
 
     private
+
+    # 会話に出てきた `Title:` と名義の組（新しい投稿から・`MAX_TITLES` まで）。⚠ DB には触れない。
+    def pairs_in(messages)
+      pairs = messages.flat_map {|message| pairs_of(message[:content].to_s)}
+      # ⚠ 同じ曲が何度か出たら、新しい投稿の名義で比べる（PR #688 の Codex の P2）。
+      return pairs.reverse.uniq {|title, _| TrackImporter.dedupe_key(title)}.first(MAX_TITLES)
+    end
+
+    def facts_for(pairs)
+      facts = pairs.filter_map {|title, posted| fact(title, posted)}
+      logger.info(chat: 'song_facts', titles: pairs.size, facts: facts.size) if pairs.any?
+      return facts
+    end
 
     # `Title:` の行と、その後ろ（次の `Title:` の前）にある最初の `Artist:` の行の組。
     def pairs_of(text)

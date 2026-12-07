@@ -141,7 +141,11 @@ module Makoto
       else return failed("unknown tool: #{name}")
       end
     rescue => e
-      logger.warn(chat: 'tool', tool: name.to_s, message: 'failed', error_class: e.class.name)
+      entry = {chat: 'tool', tool: name.to_s, message: 'failed', error_class: e.class.name}
+      # ⚠ 記事の読み落としは理由と URL を残す（`news: not html (…)` など・Sentry へ送らないので、ここにしか残らない・#742）。
+      # ⚠ 他の道具は添えない（DB の例外は相手の問いを含みうる）。
+      entry[:reason] = e.message if name.to_s == 'read_news'
+      logger.warn(entry)
       quiet = e.is_a?(BackingOff) || unreadable_article?(name, e)
       report_error(e, chat: 'tool', tool: name.to_s) unless quiet
       return failed('引けませんでした')
@@ -210,9 +214,13 @@ module Makoto
     # 🔴 **記事が読めないのは外のサイトの都合**（403 / 404 / 時間切れ / HTML でない / 大きすぎる）なので Sentry へ
     # 送らない（ログだけ・#701）。こちらで直せないものを、訊かれるたびに 1 件ずつ積んでいた。
     # ⚠ 設定の誤り（`ConfigError`）や、こちらの不具合は今までどおり送る。
+    # 🔴 **SSRF の拒否（`rejected_host?` — 解決できない名前を含む）と pinning の失敗は送る**（#742）。配信の URL が
+    # 内側へ飛ばそうとした痕跡や、DNS・pinning の設定の誤りは、外のサイトの都合ではない。
     def unreadable_article?(name, error)
       return false unless name.to_s == 'read_news'
-      return error.is_a?(Ginseng::GatewayError) || error.is_a?(Timeout::Error)
+      return true if error.is_a?(Timeout::Error)
+      return false unless error.is_a?(Ginseng::GatewayError)
+      return !error.rejected_host? && !error.is_a?(Ginseng::PinningError)
     end
 
     def found(rows)

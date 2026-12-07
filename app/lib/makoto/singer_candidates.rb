@@ -25,7 +25,13 @@ module Makoto
     # ⚠ `with` / `feat` の前後は `\b` にしない（正規化で空白が詰まり、`withヤング` の境目を `\b` は見ない・#727）。
     SEPARATOR = %r{[,、&＆/／・･〜~]|(?<![a-z])with(?![a-z])|(?<![a-z])feat(?![a-z])\.?}i
     TITLE = /プリキュア|ぷりきゅあ|\A映画/i
-    KINDS = ['candidate', 'character', 'title'].freeze
+    # 分類と、一覧の見出し（表示の順）。⚠ 分類を足すときはここだけ（`track singers` もここを読む・#742）。
+    LABELS = {
+      'candidate' => '候補（作家・非プリキュア歌手・新しい歌手）',
+      'character' => 'キャラクター名義',
+      'title' => '作品名',
+    }.freeze
+    KINDS = LABELS.keys.freeze
 
     # @param tracks [TrackRepository, nil] ⚠ テストが差し替える
     # @param singers [Array<String>, nil] 歌手辞書の名前（正規化済み）。⚠ テストが差し替える
@@ -34,6 +40,13 @@ module Makoto
       @tracks = tracks
       @singers = singers
       @girls = girls
+    end
+
+    # `/girls` が引けたか。🔴 **引けなければ、キャラクター名義の一部（`つぼみ` など）が候補に混ざる**ので、一覧の
+    # 先頭で言う（#742）。⚠ 一覧を作った後に見る。
+    def girls_available?
+      girls
+      return !@girls_unavailable
     end
 
     # @return [Array<Candidate>] 分類ごと（候補 → キャラクター名義 → 作品名）・曲数の多い順
@@ -85,14 +98,16 @@ module Makoto
     end
 
     # ⚠ **長い名前から消す**（`キュア・カルテット` を構成員より先に・→ `CureApiService#credit_count`）。
+    # 🔴 **辞書が空なら止める**（全員が「候補」に出て、月 1 回の一覧が黙って誤る・#742）。
     def dictionary
       return @dictionary if @dictionary
       names = @singers || CureApiService.new.singer_names
+      raise Ginseng::GatewayError, 'singers: dictionary is empty' if names.empty?
       return @dictionary = names.sort_by {|name| [-name.size, name]}
     end
 
     # プリキュアの名前・変身前の名前・下の名前（`花咲 つぼみ` の `つぼみ`）。
-    # ⚠ 引けなければ空（分け方が粗くなるだけ）。
+    # ⚠ 引けなければ空（分け方が粗くなる → `girls_available?`）。
     def girl_names
       return @girl_names if @girl_names
       names = girls.flat_map do |girl|
@@ -102,13 +117,25 @@ module Makoto
       return @girl_names = names.map {|name| CureApiService.normalize(name)}.reject(&:empty?).to_set
     end
 
+    # ⚠ **設定は fail-open の外で読む**（URL が無いのは設定の誤りで、黙って粗くしない・#742）。
+    # ⚠ 一度きりの CLI なので、`ChatCureLists`（常駐の TTL と backoff つき）は使わない。
     def girls
       return @girls if @girls
-      records = HTTP.new.get("#{config['/cure_api/url']}/girls").parsed_response
-      return @girls = records.is_a?(Array) ? records.grep(Hash) : []
+      url = config['/cure_api/url'].to_s
+      raise Ginseng::ConfigError, '/cure_api/url is missing' if url.empty?
+      return @girls = fetch_girls(url)
+    end
+
+    def fetch_girls(url)
+      records = HTTP.new.get("#{url}/girls").parsed_response
+      unless records.is_a?(Array) && records.all?(Hash)
+        raise Ginseng::GatewayError, 'cure-api: unexpected /girls'
+      end
+      return records
     rescue => e
       logger.warn(singers: 'candidates', message: 'girls unavailable', error_class: e.class.name)
-      return @girls = []
+      @girls_unavailable = true
+      return []
     end
 
     def tracks

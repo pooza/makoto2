@@ -6,8 +6,7 @@ module Makoto
       {'precure_name' => 'キュアソード', 'human_name' => '剣崎 真琴'},
     ].freeze
 
-    def setup
-      super
+    setup do
       @next_id = 3000
     end
 
@@ -75,6 +74,24 @@ module Makoto
       kinds = mine(subject.exec, ['ひろがるスカイ!プリキュア', 'つぼみ', '高橋秀幸']).map(&:kind)
 
       assert_equal(['candidate', 'character', 'title'], kinds)
+    end
+
+    # 🔴 **辞書が空なら止める**（全員を候補に出さない・#742）。
+    def test_exec_raises_without_the_dictionary
+      add_track('うた 1', '高橋秀幸')
+      finder = SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: [], girls: GIRLS)
+
+      assert_raise(Ginseng::GatewayError) {finder.exec}
+    end
+
+    # ⚠ `/girls` が引けなければ、それが分かる（一覧の先頭で言う・#742）。
+    def test_girls_available
+      config['/cure_api/url'] = 'https://cure-api.example'
+      stub_request(:get, 'https://cure-api.example/girls').to_return(status: 503)
+      finder = SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: SINGERS)
+
+      assert_false(finder.girls_available?)
+      assert_true(subject.girls_available?)
     end
   end
 end

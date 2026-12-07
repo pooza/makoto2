@@ -48,12 +48,26 @@ module Makoto
       include Package
       include ChatLookup
 
+      # ページめくり全体の締め切り（秒）。🔴 **`/chat/lookup/timeout` は 1 回の待ちごと**で、引き直しは返事のスレッドの
+      # 中で最大 1 + `max_pages` 回の要求を順に出す（#742）。Mastodon が「落ちてはいないが遅い」と、実況の窓
+      # （`/chat/commentary/deadline` 30 秒）では LLM に払った後で捨てることになる。⚠ `ChatArticle::READ_DEADLINE` と揃える。
+      DEADLINE = 10
+
       # 🔴 **`since` までページをめくる**（#730）。配信は 1 日 10〜27 件・多い日は 50 件あり、1 ページ（40 件）では
       # 3 日に届かない。⚠ めくるのは `max_pages` まで（遡りすぎない）。
       #
       # @param since [Time, nil] これより古い投稿が出たら止める。⚠ nil なら 1 ページだけ
       # @return [Array<Hash>] 新しい順・返信とブーストを除く。⚠ アカウントが無ければ空配列
       def tagged_statuses(acct, tag, limit: 40, since: nil, max_pages: 1)
+        # ⚠ 例外のクラスは渡さない（渡すと ginseng の再送の `rescue => e` に捕まりうる → `ChatArticle#read`）。
+        return Timeout.timeout(DEADLINE) {fetch(acct, tag, limit:, since:, max_pages:)}
+      rescue Timeout::Error
+        raise Ginseng::GatewayError, 'news: deadline'
+      end
+
+      private
+
+      def fetch(acct, tag, limit:, since:, max_pages:)
         account = get('/api/v1/accounts/lookup', acct: acct.to_s.delete_prefix('@'))
         # 🔴 **JSON でない 200 は失敗として上げる**（statuses の側と揃える・#701）— 黙って「見出し 0 件」を
         # `/chat/news/refresh` のあいだ覚えていた。⚠ JSON の Hash で `id` が無い（アカウントが無い）ときだけ空配列。
@@ -72,8 +86,6 @@ module Makoto
         end
         return found
       end
-
-      private
 
       def reached?(status, since)
         return Time.parse(status['created_at'].to_s) < since

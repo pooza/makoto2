@@ -4,8 +4,10 @@ module Makoto
       {girl_name: 'cure_black', precure_name: 'キュアブラック', human_name: '美墨 なぎさ', cast_name: '本名 陽子'},
       {girl_name: 'cure_sky', precure_name: 'キュアスカイ', human_name: 'ソラ・ハレワタール', cast_name: '関根 明良'},
       # ⚠ cure-api の `title` は作品名ではなく称号（v1.2.0 のリリース前レビューの赤）。
-      {girl_name: 'cure_rosetta', precure_name: 'キュアロゼッタ', human_name: '四葉 ありす', cast_name: '渕上 舞',
-       title: 'ひだまりポカポカ'},
+      {
+        girl_name: 'cure_rosetta', precure_name: 'キュアロゼッタ', human_name: '四葉 ありす', cast_name: '渕上 舞',
+        title: 'ひだまりポカポカ'
+      },
     ].freeze
 
     def setup
@@ -158,6 +160,27 @@ module Makoto
       assert_equal([NoMethodError], reported)
     end
 
+    # 🔴 **SSRF の拒否と pinning の失敗は送る**（外のサイトの都合ではない・#742）。
+    def test_a_rejected_article_is_reported
+      config['/chat/news/enabled'] = true
+      article = FakeArticle.new
+      tools = ChatTools.new(tracks: TrackRepository.new(track_db), news: FakeNews.new, article:)
+      reported = []
+      tools.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
+      errors = [
+        Ginseng::GatewayError.rejected_host("Rejected host 'evil.example'"),
+        Ginseng::GatewayError.rejected_host("Rejected host 'gone.example' (unresolvable)", :unresolvable_host),
+        Ginseng::PinningError.new('pinning'),
+      ]
+      errors.each do |error|
+        article.define_singleton_method(:read) {|_url| raise error}
+
+        assert_true(tools.call('read_news', {'query' => '感謝祭'}).error?)
+      end
+
+      assert_equal([Ginseng::GatewayError, Ginseng::GatewayError, Ginseng::PinningError], reported)
+    end
+
     def test_read_news_is_an_error_when_news_is_disabled
       config['/chat/news/enabled'] = false
 
@@ -222,8 +245,10 @@ module Makoto
       {girl_name: 'cure_egret', precure_name: 'キュアイーグレット', human_name: '美翔 舞', cast_name: '榎本 温子'},
       {girl_name: 'cure_bright', precure_name: 'キュアブライト', human_name: '日向 咲', cast_name: '樹元 オリエ'},
       {girl_name: 'cure_windy', precure_name: 'キュアウィンディ', human_name: '美翔 舞', cast_name: '榎本 温子'},
-      {girl_name: 'cure_arcana_shadow', precure_name: 'キュアアルカナ・シャドウ', human_name: '森亜 るるか',
-       cast_name: '東山 奈央'},
+      {
+        girl_name: 'cure_arcana_shadow', precure_name: 'キュアアルカナ・シャドウ', human_name: '森亜 るるか',
+        cast_name: '東山 奈央'
+      },
       {girl_name: 'cure_arcana', precure_name: 'キュアアルカナ', human_name: '森亜 るるか', cast_name: '東山 奈央'},
     ].freeze
 
