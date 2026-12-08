@@ -100,10 +100,12 @@ module Makoto
 
     private
 
+    # ⚠ 声優の名前の空白は詰める（cure-api は「渕上 舞」・本文は「渕上舞さん」・2026-12-09 オーナー）。
+    # ⚠ 声優の欄には、舞台の男子プリキュアを演じる俳優さんも入っている（原稿は「声」に触れない）。
     def fill(body, girl)
       return body.to_s
           .gsub('{precure_name}', girl['precure_name'].to_s)
-          .gsub('{cast_name}', girl['cast_name'].to_s)
+          .gsub('{cast_name}', girl['cast_name'].to_s.gsub(/[[:space:]]/, ''))
     end
 
     # その行自身が誕生日を持つか。
