@@ -284,6 +284,30 @@ module Makoto
       assert_false(rows(@tools.call('lookup_precure', {'query' => 'スカイ'})).first.key?('favorites'))
     end
 
+    # 🔴 **名乗りは引いた姿のものだけ、テーマカラー・モチーフは同じ人の別の姿から補う**（#738・cure-api#400）。
+    # ⚠ 空（`null`・空白）の人には付けない。
+    def test_lookup_precure_passes_catchphrase_color_and_motif
+      with_facts = TWO_FORMS.map do |girl|
+        case girl[:girl_name]
+        when 'cure_bloom' then girl.merge(catchphrase: '輝く金の花！ キュアブルーム！', color: 'ピンク', motif: '花')
+        when 'cure_bright' then girl.merge(catchphrase: '天空に満ちる月！ キュアブライト！', color: nil, motif: ' ')
+        else girl
+        end
+      end
+      sky = GIRLS[1].merge(catchphrase: nil, color: '', motif: nil)
+      stub_girls(([GIRLS.first, sky] + GIRLS.drop(2) + with_facts).to_json)
+
+      bright = rows(@tools.call('lookup_precure', {'query' => 'ブライト'})).first
+
+      assert_equal('天空に満ちる月！ キュアブライト！', bright['catchphrase'])
+      assert_equal('ピンク', bright['color'])
+      assert_equal('花', bright['motif'])
+      assert_equal('輝く金の花！ キュアブルーム！', rows(@tools.call('lookup_precure', {'query' => 'ブルーム'})).first['catchphrase'])
+      row = rows(@tools.call('lookup_precure', {'query' => 'スカイ'})).first
+
+      ['catchphrase', 'color', 'motif'].each {|key| assert_false(row.key?(key))}
+    end
+
     # ⚠ 姿が 1 つの人には `forms` を付けない。⚠ 変身前の名前か声優が空の行はまとめない（取り違えない）。
     def test_lookup_precure_keeps_single_forms_apart
       stub_girls((GIRLS + [
