@@ -659,9 +659,9 @@ module Makoto
 
       with_migrated_connection {@daemon.register_jobs}
 
-      # 予告（#14）1 本 ＋ 朝挨拶（#17）1 本 ＋ 曲紹介（#16）1 本 ＋ ライブ（#13）4 本。
+      # 予告（#14）1 本 ＋ 朝挨拶（#17）1 本 ＋ 曲紹介（#16）1 本 ＋ 誕生日（#31）1 本 ＋ ライブ（#13）4 本。
       # ⚠⚠ **`heartbeat` の `jobs` はこの数**（→ docs/CLAUDE.md 同期手順 3.）。
-      assert_equal(7, Scheduler.instance.send(:jobs))
+      assert_equal(8, Scheduler.instance.send(:jobs))
     ensure
       Scheduler.instance.clear
     end
@@ -670,8 +670,9 @@ module Makoto
     def test_jobs
       names = with_migrated_connection {@daemon.jobs}.map(&:name)
 
-      assert_equal(7, names.size)
+      assert_equal(8, names.size)
       assert_include(names, Song::NAME)
+      assert_include(names, Birthday::NAME)
     end
 
     # ⚠⚠ **11/4 の後に `/message/anniversary` を掃除すると、常駐が起動しない**（#276）。

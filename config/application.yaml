@@ -267,6 +267,41 @@ morning:
     start: '08:00'
     finish: '08:01'
     interval: '1m'
+# 誕生日のお祝い（#31）。⚠ 対象は cure-api の `/girls` から毎日引く（MAKOTO に誕生日を抱え込まない）。
+# ⚠ 増子（@mikabot）の「予定」の告知（3 日前から当日まで・00:15）は残す。
+# MAKOTO はお祝いだけを出す（2026-12-09 オーナー）。
+birthday:
+  # 対象の種類 → 原稿の type。⚠ 原稿の正本は pooza/makoto-scripts の birthday.yaml。
+  # ⚠ どれも /message/anniversary に登録しない（日付で選ぶのはこの機能の側）。
+  types:
+    # プリキュア（公式の誕生日がある）
+    precure: birthday_precure
+    # 声優（演じた役に公式の誕生日がある）
+    cast: birthday_cast
+    # 声優（演じた役に公式の誕生日が無い）。旧 MAKOTO の「〜の分も一緒に」
+    cast_only: birthday_cast_only
+  # 🔴 人で当てる原稿（対象の種類 → girl_name → type）。型より先に見る。
+  # ⚠ 日付で当てると、同じ日に生まれた別の人にも出る（5/28 はロゼッタと小辻庵さん）。
+  # ⚠ ここに書いた人の原稿が 1 本も無ければ、型に戻さず見送る（言ってはいけないことを言わない）。
+  people:
+    precure:
+      # ドキドキの仲間。名前で呼ぶ・毎年書き替える（YYYY-MM-DD が MM-DD に勝つ）
+      cure_heart: birthday_friend
+      cure_diamond: birthday_friend
+      cure_rosetta: birthday_friend
+    cast:
+      # 🔴 釘宮理恵さん（5/30）。キュアエースの誕生日は劇中で仲間が決めているので、
+      # 「役の誕生日を知らない」の型（cast_only）を当てない（#31 の 2026-10-01）。
+      cure_ace: birthday_ace
+  # 祝わない日（MM-DD）。⚠ 11/4 は真琴と宮本さんの誕生日で、ライブの台本が持つ。
+  skip_dates:
+    - '11-04'
+  # 🔴 09:00 から 1 分おきに 1 人ずつ（1 件 1 投稿・2026-12-09 オーナー）。⚠ 枠の数が
+  # 1 日に祝える上限（2026-12-09 実測で最も多い日は 3 件）。⚠ 日曜の実況の窓（〜09:00）の外。
+  timetable:
+    start: '09:00'
+    finish: '09:05'
+    interval: '1m'
 song:
   # 曲に添える前置きの原稿の type（#16）。⚠⚠ 正本は pooza/makoto-scripts（#224 と
   # 同じ形）。⚠ 原稿が 0 件でも壊れず、曲だけが出る。
@@ -561,6 +596,12 @@ message:
     # 黙る理由を 1 回だけ伝える文（#20 のブロックリスト・#510 のペナルティ）。
     - chat_block_notice
     - chat_penalty_notice
+    # 誕生日のお祝い（#31）。
+    - birthday_precure
+    - birthday_cast
+    - birthday_cast_only
+    - birthday_friend
+    - birthday_ace
   anniversary:
     # ⚠ 引用符を外さない。`11-04` は YAML が数値・日付と取り違えうる書き方。
     #

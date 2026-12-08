@@ -62,7 +62,7 @@ ssh <ホスト> sudo systemctl restart makoto2
 .claude/skills/deploy/scripts/verify.sh <ホスト>   # 読むだけ
 ```
 
-- 見るもの: `revision` が置いたもの・`jobs` 7 本・🔴 **登録ログに枠の名前 7 行**（`announcement` / `morning` / `song` / `live-eve` / `live-open` / `live` / `live-close`）・heartbeat の `version`・drop-in なし・`/healthz` の 3 口が 200
+- 見るもの: `revision` が置いたもの・`jobs` 7 本・🔴 **登録ログに枠の名前 7 行**（`announcement` / `morning` / `song` / `live-eve` / `live-open` / `live` / `live-close`）。⚠ **誕生日のお祝い（#31）が入った版からは 8 本・8 行**（`song` の次に `birthday`）・heartbeat の `version`・drop-in なし・`/healthz` の 3 口が 200
 - ⚠ `jobs` の本数だけでは古い常駐が残っていても通る。名前が出るのは登録ログだけ
 - 🔴 **本番ではもう 1 つ、下見を回す**（ステージングの下見は本番の答えではない・#144）:
 
