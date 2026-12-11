@@ -123,7 +123,7 @@ module Makoto
       Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now - 60)
       subject = health(pid: Process.pid)
 
-      assert_equal(["birthday skipped at #{(now - 60).iso8601}: girls unavailable"], subject.skipped_warnings)
+      assert_equal(["birthday skipped at #{(now - 60).getlocal.iso8601}: girls unavailable"], subject.skipped_warnings)
       assert_empty(subject.errors)
       assert_equal(Health::WARNING, subject.code)
       Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now - (25 * 60 * 60))
