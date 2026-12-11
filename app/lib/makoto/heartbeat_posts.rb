@@ -66,6 +66,26 @@ module Makoto
       return record.merge(posts: posts.merge(key => (posts[key] || {}).merge(values)))
     end
 
+    # 🔴 **枠が見送ったこと**（v1.4.0 のリリース前レビューの黄 1）。⚠ 失敗とは数えない（投稿は試みていない）。
+    # 見送りは「本文が無い」と区別が付かないので、見送った側が理由を書く（→ `BirthdaySource#call`）。
+    def record_skipped(post:, reason:, now: nil)
+      time = (now || Time.now).getutc.iso8601
+      return update {|record| merge_post(record, post, skipped: {reason:, at: time})}
+    end
+
+    # 見送りの記録のうち `within` 秒以内のもの（枠の名前 → `{reason:, at: Time}`）。
+    # ⚠ **未来の記録は捨てる**（PR #765 の Codex の P2）— 日付を騙したリハーサルが書いた見送りは、
+    # 実時間に戻ると経過が負になり、見かけの日付の 24 時間後まで警告が残る。
+    def skipped_posts(within:, now: nil)
+      return posts.filter_map do |name, value|
+        found = value[:skipped]
+        next nil unless found.is_a?(Hash)
+        at = parse_time(found[:at])
+        next nil unless at && ((now || Time.now) - at).between?(0, within)
+        [name.to_s, {reason: found[:reason].to_s, at:}]
+      end.to_h
+    end
+
     # ⚠⚠ **痕跡は `symbolize_names: true` で読む**ので、**枠の名前も Symbol に揃える。**
     # 🔴 **揃えないと、書いたものが次の起動で読めない。**
     def post_key(post)

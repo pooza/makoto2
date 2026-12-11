@@ -1,6 +1,6 @@
 module Makoto
-  # 曲名の訂正表（#58 → `TrackImporter::CORRECTIONS`）と、`kind` の分類を正す表（#304 →
-  # `TrackImporter::KINDS`）の読み込みと検査。
+  # 曲名の訂正表（#58 → `TrackImporter::CORRECTIONS`）・`kind` の分類を正す表（#304 →
+  # `TrackImporter::KINDS`）・名義の訂正表（#565 → `TrackImporter::ARTISTS`）の読み込みと検査。
   #
   # ⚠ **`TrackImporter` から分けた**（#317）。🔴 **表の形の検査を足したら、クラスの長さの上限を超えた。**
   # ⚠ **当て方（`from` が一致したときだけ正す）は `TrackImporter` のまま**（取り込みの最中に警告を出すため）。

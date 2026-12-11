@@ -116,6 +116,25 @@ module Makoto
       assert_empty(health(pid: Process.pid + 1).sentry_warnings)
     end
 
+    # 🔴 **枠が見送ったら 24 時間だけ警告**（誕生日・v1.4.0 のリリース前レビューの黄 1）。⚠ `errors` には置かない。
+    def test_a_skipped_post_is_a_warning_for_a_day
+      beat
+      Heartbeat.touch(jobs: 1, now: now)
+      Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now - 60)
+      subject = health(pid: Process.pid)
+
+      assert_equal(["birthday skipped at #{(now - 60).getlocal.iso8601}: girls unavailable"], subject.skipped_warnings)
+      assert_empty(subject.errors)
+      assert_equal(Health::WARNING, subject.code)
+      Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now - (25 * 60 * 60))
+
+      assert_empty(health(pid: Process.pid).skipped_warnings)
+      # ⚠ 日付を騙したリハーサルが書いた未来の見送りは言わない（PR #765 の Codex の P2）。
+      Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now + (30 * 24 * 60 * 60))
+
+      assert_empty(health(pid: Process.pid).skipped_warnings)
+    end
+
     # 🔴 **メンションの受信が止まったら警告**（#29）。⚠⚠ **`errors` には置かない**（再起動で投稿を巻き込まない）。
     def test_a_stale_stream_is_a_warning
       config['/streaming/enabled'] = true

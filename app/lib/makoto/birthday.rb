@@ -19,6 +19,9 @@ module Makoto
 
     KINDS = ['precure', 'cast', 'cast_only'].freeze
 
+    # cure-api の `/girls` を待つ秒数（→ `http`）。
+    FETCH_TIMEOUT = 10
+
     # @param repository [MessageRepository] テストが差し替えるためだけの口
     # @param girls [#call] cure-api の `/girls` の行を返すもの。テストが差し替えるためだけの口
     def initialize(repository: nil, girls: nil)
@@ -81,9 +84,19 @@ module Makoto
     def fetch_girls
       url = config['/cure_api/url'].to_s
       raise Ginseng::ConfigError, '/cure_api/url is missing' if url.empty?
-      records = HTTP.new.get("#{url}/girls").parsed_response
+      records = http.get("#{url}/girls").parsed_response
       return records if records.is_a?(Array) && records.all?(Hash)
       raise Ginseng::GatewayError, 'cure-api: unexpected /girls'
+    end
+
+    # 🔴 **待ちを短くする**（v1.4.0 のリリース前レビューの黄 2）。既定（30 秒 × 3 回）のままだと
+    # 1 回の取得で約 92 秒かかりうる。tick はジョブを順に回すので、後ろの枠（拾う幅 30 秒）を取りこぼす。
+    # ⚠ 次の枠がまた引きに行くので、ここでは繰り返さない。
+    def http
+      http = HTTP.new
+      http.timeout = FETCH_TIMEOUT
+      http.retry_limit = 0
+      return http
     end
   end
 end

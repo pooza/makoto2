@@ -32,10 +32,15 @@ module Makoto
       index = @timetable.index_at(time)
       return nil unless index
       date = date_of(time)
-      return nil unless load_girls
+      return skip('girls unavailable') unless load_girls
       list = targets(date)
       return nil unless list[index]
-      return render(list[index], date, index)
+      return render(list[index], date, index) || skip("no script for #{type_for(list[index])}")
+    end
+
+    # cure-api から誕生日の一覧が引けるか（`makoto birthday preview` が先に確かめる）。
+    def girls_available?
+      return !load_girls.nil?
     end
 
     # 枠の時刻が属する日（時刻表の時間帯で数える）。
@@ -120,8 +125,16 @@ module Makoto
 
     # 枠ごとに 1 回だけ引く（`same_person` が人の数だけ `girls` を呼ぶので、その間は同じ一覧）。
     # 🔴 **引けなければ見送る**（warning・#31 の 2026-12-09）。⚠ 次の枠でまた引きに行く。
+    #
+    # ⚠ **空の一覧・`M/D` の誕生日が 1 つも無い一覧も「引けない」と読む**（v1.4.0 のリリース前レビューの黄 1）—
+    # 「今日は誰もいない」と区別が付かず、毎日黙って 0 件になる。
     def load_girls
-      @rows = @fetch.call
+      rows = @fetch.call
+      raise Ginseng::GatewayError, 'cure-api: /girls is empty' if rows.empty?
+      unless rows.any? {|girl| girl['birthday'].to_s.match?(%r{\A\d{1,2}/\d{1,2}\z})}
+        raise Ginseng::GatewayError, 'cure-api: /girls has no M/D birthdays'
+      end
+      @rows = rows
       return @rows
     rescue => e
       @rows = nil
@@ -132,6 +145,16 @@ module Makoto
 
     def girls
       return @rows || load_girls || []
+    end
+
+    # 🔴 **見送ったことを `makoto status` に残す**（v1.4.0 のリリース前レビューの黄 1・#31 の「見送って ⚠ で出す」）。
+    # ⚠ 常駐の枠（`call`）からだけ呼ぶ（下見は痕跡を書かない）。
+    def skip(reason)
+      Heartbeat.record_skipped(post: Birthday::NAME, reason:)
+      return nil
+    rescue => e
+      logger.warn(post: Birthday::NAME, message: 'cannot record the skip', error: e.message)
+      return nil
     end
   end
 end
