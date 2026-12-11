@@ -34,7 +34,7 @@ gh pr list --repo pooza/makoto-scripts --state open   # 原稿の正本（privat
 .claude/skills/sync/scripts/hosts.sh   # 読むだけ
 ```
 
-見るのは 3 つ: **置いてあるもの**（チェックアウト）・**動いているもの**（`bin/makoto status` の `revision` ＝ 常駐が起動時に読んだもの）・**その版の枠の本数**（`jobs: 7`）。⚠ `DropInPaths` は空であること（#174）。
+見るのは 3 つ: **置いてあるもの**（チェックアウト）・**動いているもの**（`bin/makoto status` の `revision` ＝ 常駐が起動時に読んだもの）・**その版の枠の本数**（`jobs: 7`・⚠ 誕生日のお祝い〈#31〉が入った版から `jobs: 8`）。⚠ `DropInPaths` は空であること（#174）。
 
 - 🔴 **`makoto status` の `error:` 行が出たら 🔴 で終了コード 1**（#559 — 生きていても、投稿の見送りや heartbeat の古さは error で出る）。⚠ `warning:` 行は ⚠ を出すだけ
 

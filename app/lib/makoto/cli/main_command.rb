@@ -63,6 +63,9 @@ module Makoto
     desc 'song SUBCOMMAND', '曲紹介の下見（#16）'
     subcommand 'song', SongCommand
 
+    desc 'birthday SUBCOMMAND', '誕生日のお祝いを下見する（#31）'
+    subcommand 'birthday', BirthdayCommand
+
     desc 'live SUBCOMMAND', 'バースデーライブの並び・枠の下見'
     subcommand 'live', LiveCommand
 

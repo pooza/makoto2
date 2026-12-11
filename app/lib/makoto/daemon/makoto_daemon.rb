@@ -67,10 +67,9 @@ module Makoto
     end
 
     def motd
-      return [
-        "#{Package.full_name} (#{Environment.type})",
-        ('Ruby YJIT: Ready' if Environment.jit?),
-      ].compact.join("\n")
+      lines = ["#{Package.full_name} (#{Environment.type})",
+        ('Ruby YJIT: Ready' if Environment.jit?)]
+      return lines.compact.join("\n")
     end
 
     # ginseng-upstream: no — 常駐は `command` のプロセスを起こさず、同じプロセスでスケジューラ・監視・SSE を回す（`stop` も同じ）
@@ -255,6 +254,9 @@ module Makoto
         # ⚠ 曲紹介は 1 日 3 本（#16 / #292）。⚠⚠ **前置きの原稿が 0 件でも曲だけを出す**
         # （→ Song / SongSource）。🔴 **原稿が無いことでは黙らない。**
         Song::NAME => -> {Song.new.job},
+        # ⚠ 誕生日のお祝いは 09:00 から 1 分おき（#31）。⚠⚠ **対象の無い枠は何も返さない**
+        # （→ Birthday / BirthdaySource）。cure-api が引けない日は見送る。
+        Birthday::NAME => -> {Birthday.new.job},
         # ⚠ ライブは 4 本（前日増量・開始告知・8 時間の進行・終了告知）。
         # ⚠⚠ **どれも枠は毎日あるが、ライブ当日以外は何も返さない**（→ Live）。
         Live::NAME => -> {Live.new.jobs},
