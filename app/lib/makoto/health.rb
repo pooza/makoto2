@@ -222,6 +222,7 @@ module Makoto
       results.push(*chat_warnings) if alive?
       results.push(*thread_warnings) if alive?
       results.push(*follow_warnings) if alive?
+      results.push(*skipped_warnings) if alive?
       results.push(*orphan_warnings)
       return results
     end
@@ -286,6 +287,14 @@ module Makoto
       since = found[:since]&.getlocal&.iso8601
       held = "follow sync is holding #{found[:count]} unfollows (over the limit #{found[:limit]})"
       return ["#{held} since #{since} — check with `makoto chat follow-sync`"]
+    end
+
+    # 🔴 **枠が見送った**（誕生日のお祝い・v1.4.0 のリリース前レビューの黄 1）。⚠ 再起動では直らないので、前の常駐の痕跡も言う。
+    # ⚠ 言い続けるのは 24 時間（誕生日は 1 日 1 回なので、次の日の同じ時刻まで）。
+    def skipped_warnings
+      return Heartbeat.skipped_posts(within: 24 * 60 * 60, now:).map do |name, found|
+        "#{name} skipped at #{found[:at].getlocal.iso8601}: #{found[:reason]}"
+      end
     end
 
     # 🔴 **別スレッドが死んでいる**（#611）。⚠ 受信・返事・フォローの突き合わせは、死んでも常駐は落ちない。

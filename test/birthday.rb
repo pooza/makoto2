@@ -28,6 +28,16 @@ module Makoto
       add('birthday-precure-01', 'birthday_precure', '{precure_name}、誕生日おめでとう。')
       add('birthday-cast-01', 'birthday_cast', '{cast_name}さん、おめでとうございます。{precure_name}を演じている方。')
       add('birthday-cast-only-01', 'birthday_cast_only', '{precure_name}の誕生日は、私も知らないんです。')
+      FileUtils.rm_f(Heartbeat.path)
+    end
+
+    def teardown
+      FileUtils.rm_f(Heartbeat.path)
+      super
+    end
+
+    def skipped
+      return Heartbeat.skipped_posts(within: 60)[Birthday::NAME]
     end
 
     def add(slug, type, body, **date)
@@ -107,9 +117,42 @@ module Makoto
       assert_nil(birthday.source.call(jst(5, 30)))
     end
 
-    # 🔴 **cure-api が引けなければ見送る**（例外を上げない）。
+    # 🔴 **cure-api が引けなければ見送る**（例外を上げない）。見送ったことは `makoto status` に残す
+    # （v1.4.0 のリリース前レビューの黄 1）。
     def test_skips_when_girls_are_unavailable
       assert_nil(birthday(nil).source.call(jst(5, 28)))
+      assert_equal('girls unavailable', skipped[:reason])
+    end
+
+    # 🔴 **原稿が無くて見送ったことも残す**（人で当てる原稿の入れ忘れ）。
+    def test_a_missing_script_is_recorded
+      assert_nil(birthday.source.call(jst(5, 30)))
+      assert_equal('no script for birthday_ace', skipped[:reason])
+    end
+
+    # 対象の無い枠は見送りではない（何も残さない）。
+    def test_an_empty_slot_is_not_a_skip
+      assert_nil(birthday.source.call(jst(12, 4)))
+      assert_nil(skipped)
+    end
+
+    # 🔴 **空の一覧・`M/D` の誕生日が無い一覧は「引けない」**（毎日 0 件で黙らない）。
+    def test_an_empty_or_malformed_list_is_unavailable
+      assert_false(birthday([]).source.girls_available?)
+      malformed = GIRLS.map {|girl| girl.merge('birthday' => girl['birthday'] && "2026-#{girl['birthday']}")}
+
+      assert_false(birthday(malformed).source.girls_available?)
+      assert_true(birthday.source.girls_available?)
+      # ⚠ 下見の確かめは痕跡を書かない。
+      assert_nil(skipped)
+    end
+
+    # 🔴 **cure-api の待ちは短く、繰り返さない**（v1.4.0 のリリース前レビューの黄 2）。
+    def test_the_fetch_waits_briefly
+      http = Birthday.new.send(:http)
+
+      assert_equal(Birthday::FETCH_TIMEOUT, http.timeout)
+      assert_equal(0, http.retry_limit)
     end
 
     # 枠の外では引きに行かない。
