@@ -9,13 +9,15 @@ module Makoto
       return true
     end
 
-    option :date, type: :string, desc: '下見を始める日付（既定は今日）。YYYY-MM-DD'
+    option :date, type: :string, desc: '下見を始める日付（既定は投稿のタイムゾーンでの今日）。YYYY-MM-DD'
     option :days, type: :numeric, default: DEFAULT_DAYS, desc: '表示する日数'
     desc 'preview', '誕生日のお祝いを数日ぶん表示する（投稿はしない）'
     def preview
       days = options[:days].to_i
       raise Ginseng::ValidateError, "日数は 1 以上で指定してください（#{days}）" unless days.positive?
-      start = options[:date] ? Date.parse(options[:date]) : Date.today
+      # ⚠ `Date.today` はホストのタイムゾーン。UTC のホストで 09:00 JST より前に回すと、
+      # 投稿とは違う前日から始まる。投稿と同じ日付の決め方にそろえる。
+      start = options[:date] ? Date.parse(options[:date]) : birthday.source.date_of(Time.now)
       start.upto(start + days - 1) {|date| dump(date)}
     rescue Date::Error
       warn "日付が読めません（#{options[:date]}）"
