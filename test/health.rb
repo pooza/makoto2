@@ -129,6 +129,10 @@ module Makoto
       Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now - (25 * 60 * 60))
 
       assert_empty(health(pid: Process.pid).skipped_warnings)
+      # ⚠ 日付を騙したリハーサルが書いた未来の見送りは言わない（PR #765 の Codex の P2）。
+      Heartbeat.record_skipped(post: 'birthday', reason: 'girls unavailable', now: now + (30 * 24 * 60 * 60))
+
+      assert_empty(health(pid: Process.pid).skipped_warnings)
     end
 
     # 🔴 **メンションの受信が止まったら警告**（#29）。⚠⚠ **`errors` には置かない**（再起動で投稿を巻き込まない）。
