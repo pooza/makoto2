@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/pooza/ginseng-core.git
-  revision: bff4d564484d9815fac54b1ee1b72f3646749303
-  tag: v7.2.0
+  revision: f9925189b10f14746bd4a7cedd69e3a146edb589
+  tag: v7.2.2
   specs:
-    ginseng-core (7.2.0)
+    ginseng-core (7.2.2)
       activesupport (>= 8.1.2.1)
       addressable (>= 2.10.0)
       cgi (>= 0.4.2)
@@ -34,10 +34,10 @@ GIT
 
 GIT
   remote: https://github.com/pooza/ginseng-fediverse.git
-  revision: 4a02f02a527533dbdf4862a6c2d3d199db473667
-  tag: v10.0.1
+  revision: 293c8ba5f5b04914f30da68fe2070f2da513f1e5
+  tag: v10.0.2
   specs:
-    ginseng-fediverse (10.0.1)
+    ginseng-fediverse (10.0.2)
       ginseng-core (>= 2.1.0)
 
 GIT
@@ -299,8 +299,8 @@ CHECKSUMS
   fileutils (1.7.3) sha256=57271e854b694a87755d76f836f5c57b2c9538ebbaf4b2154bb66addf15eb5da
   find (0.2.0) sha256=9aabac9dbbea3fdd23781f79a2fd626166e57dab349aaec449400811b40c371b
   fugit (1.13.0) sha256=a4f093fce740da52f216740a5041e2a594ea763cdb89e8b2754ca4399634ab18
-  ginseng-core (7.2.0)
-  ginseng-fediverse (10.0.1)
+  ginseng-core (7.2.2)
+  ginseng-fediverse (10.0.2)
   ginseng-style (1.1.16)
   hashdiff (1.2.1) sha256=9c079dbc513dfc8833ab59c0c2d8f230fa28499cc5efb4b8dd276cf931457cd1
   httparty (0.25.1) sha256=354f84b766f9a3e077d64fc8b61a71c88e7c8a890eac4178d30d3269458c1dc5
