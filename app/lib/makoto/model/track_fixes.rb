@@ -1,6 +1,6 @@
 module Makoto
-  # 曲名の訂正表（#58 → `TrackImporter::CORRECTIONS`）と、`kind` の分類を正す表（#304 →
-  # `TrackImporter::KINDS`）の読み込みと検査。
+  # 曲名の訂正表（#58 → `TrackImporter::CORRECTIONS`）・`kind` の分類を正す表（#304 →
+  # `TrackImporter::KINDS`）・名義の訂正表（#565 → `TrackImporter::ARTISTS`）の読み込みと検査。
   #
   # ⚠ **`TrackImporter` から分けた**（#317）。🔴 **表の形の検査を足したら、クラスの長さの上限を超えた。**
   # ⚠ **当て方（`from` が一致したときだけ正す）は `TrackImporter` のまま**（取り込みの最中に警告を出すため）。
@@ -19,6 +19,14 @@ module Makoto
       return @corrections
     end
 
+    # ⚠ 名義の訂正表は無くてもよい（あとから足せる）。
+    #
+    # @return [Hash{Integer => Hash}] `trackId` ごとの行
+    def artists
+      @artists ||= load_entries(TrackImporter::ARTISTS).to_h {|entry| [entry[:id], entry]}
+      return @artists
+    end
+
     # ⚠ 分類の表は無くてもよい（あとから足せる）。
     #
     # @return [Hash{Integer => Hash}] `trackId` ごとの行
@@ -34,7 +42,11 @@ module Makoto
     end
 
     def load_corrections
-      file = TrackImporter::CORRECTIONS
+      return load_entries(TrackImporter::CORRECTIONS)
+    end
+
+    # 曲名・名義の訂正表（どちらも同じ形・#58 / #565）。
+    def load_entries(file)
       return [] unless File.exist?(path(file))
       # ⚠⚠ **`safe_load` を使う**（`noticed: 2026-08-14` は Psych が `Date` にする）。
       entries = Array(YAML.safe_load_file(path(file),

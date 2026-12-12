@@ -34,7 +34,7 @@ gh pr list --repo pooza/makoto-scripts --state open   # 原稿の正本（privat
 .claude/skills/sync/scripts/hosts.sh   # 読むだけ
 ```
 
-見るのは 3 つ: **置いてあるもの**（チェックアウト）・**動いているもの**（`bin/makoto status` の `revision` ＝ 常駐が起動時に読んだもの）・**その版の枠の本数**（`jobs: 7`）。⚠ `DropInPaths` は空であること（#174）。
+見るのは 3 つ: **置いてあるもの**（チェックアウト）・**動いているもの**（`bin/makoto status` の `revision` ＝ 常駐が起動時に読んだもの）・**その版の枠の本数**（`jobs: 7`・⚠ 誕生日のお祝い〈#31〉が入った版から `jobs: 8`）。⚠ `DropInPaths` は空であること（#174）。
 
 - 🔴 **`makoto status` の `error:` 行が出たら 🔴 で終了コード 1**（#559 — 生きていても、投稿の見送りや heartbeat の古さは error で出る）。⚠ `warning:` 行は ⚠ を出すだけ
 
@@ -132,6 +132,7 @@ gh issue list --repo pooza/cure-api --state open
 - ⚠ **ずれのほとんどは「Issue を足した・動かしたときに表と説明文を直していない」形**（2026-11-05 にも #526 で踏んだ）。🔴 **書く側の手順は [issue スキル](../issue/SKILL.md)**（同期では書かない）
 - ⚠ 説明文の重みは「最後に出てくる `重み N` / `重み A → B` の B」を拾う。重みを書いていない箱は `-`（ずれではない）
 - ⚠ **閉じた箱も回す**（閉じた Issue も箱の重みに残る）
+- 🔴 **箱も `on-hold` も無い open の Issue、サイズのラベルが無い open の Issue を、スクリプトが ⚠ で出す**（2026-12-07・open の Issue は「箱がある」か「`on-hold`」のどちらか）。出たら、振り分けを報告して判断を仰ぐ（同期では付けない）。⚠ `on-hold` の件数も出す — 🔴 **手が空いたときに少しずつ外していく**（オーナー）ので、待ちに入ったら着手候補に挙げる
 - → 経緯: `docs/CLAUDE.md`「Issue / マイルストーン運用」
 
 ## 11. 曲データの収集（月に 1 回・#294）
@@ -144,6 +145,7 @@ python3 seed/itunes_corpus.py --dry-run   # 報告は track_report.md（seed/ �
 
 - 🔴 **「新しく見つかった行」が 0 でなければ、反映の PR を作る**（語りのトラックの候補と `kind` は人が見る）
 - 🔴 **曲が増えないことを前提にしない**（オーナー）
+- 🔴 **反映を実機に当てたら `bin/makoto track singers` も回す**（#565）。出た名前は 4 つの行き先のどれかへ（→ `docs/track-corpus.md` の手順 5.）。⚠ 何も出なければ足す歌手はいない
 - ⚠⚠ **回しているあいだに、その作業ツリーでブランチを切り替えない**（収集は `seed/` を書き換える。他の作業は `git worktree` で）
 
 ## 12. 誕生日の原稿（#31）

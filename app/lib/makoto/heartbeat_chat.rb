@@ -67,7 +67,7 @@ module Makoto
     end
 
     # 🔴 **チャットの記憶（自分の投稿）が引けないこと**（#680 の B4）。⚠ 引けたら消える。
-    # ⚠ **続けて引けなかった回数も数える**（`makoto status` は `Health::CHAT_FAILURE_LIMIT` 回からだけ言う・#701）—
+    # ⚠ **続けて引けなかった回数も数える**（`makoto status` は `Health::CHAT_MEMORY_FAILURE_LIMIT` 回からだけ言う・#701）—
     # Mastodon の再起動の最中に 1 通来ただけで、次のメンションまで（夜なら数時間）warning が残っていた。
     def record_chat_memory_unavailable(now: nil)
       return update do |record|

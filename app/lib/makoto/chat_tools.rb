@@ -6,7 +6,7 @@ module Makoto
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
   # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順） |
-  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの |
+  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ |
   # | `read_news` | サンクルミエール通信の記事（増子が配信した URL だけ・#654 → `ChatArticle`） | 記事の題・本文の始め |
   #
   # ⚠ **少ないほど誤用が減る**ので、作品を引く道具は持たせない — cure-api の `/series` は作品名しか返さず
@@ -72,6 +72,7 @@ module Makoto
           ドキドキ！プリキュア以外のプリキュアの名前が話に出たら、話す前にこれで引く。
           forms があれば、そこに並んだ名前はどれも同じ人の別の姿。
           favorites はその人の好きなもの・趣味（載っている人だけ）。
+          catchphrase はその姿の名乗り、color はテーマカラー、motif はモチーフ（どれも載っている人だけ）。
         TEXT
         input_schema: {
           type: 'object',
@@ -141,7 +142,11 @@ module Makoto
       else return failed("unknown tool: #{name}")
       end
     rescue => e
-      logger.warn(chat: 'tool', tool: name.to_s, message: 'failed', error_class: e.class.name)
+      entry = {chat: 'tool', tool: name.to_s, message: 'failed', error_class: e.class.name}
+      # ⚠ 記事の読み落としは理由と URL を残す（`news: not html (…)` など・Sentry へ送らないので、ここにしか残らない・#742）。
+      # ⚠ 他の道具は添えない（DB の例外は相手の問いを含みうる）。
+      entry[:reason] = e.message if name.to_s == 'read_news'
+      logger.warn(entry)
       quiet = e.is_a?(BackingOff) || unreadable_article?(name, e)
       report_error(e, chat: 'tool', tool: name.to_s) unless quiet
       return failed('引けませんでした')
@@ -171,19 +176,7 @@ module Makoto
           CureApiService.normalize(girl[key].to_s).include?(needle)
         end
       end
-      return hits.uniq {|girl| person_key(girl)}.first(PRECURE_LIMIT).map do |girl|
-        same = same_person(girl)
-        forms = same.map {|other| other['precure_name']}
-        {
-          precure: girl['precure_name'],
-          name: girl['human_name'],
-          cast: girl['cast_name'],
-          forms: forms.size > 1 ? forms : nil,
-          favorites: favorites_of(same),
-          # 🔴 **cure-api の `title` は作品名ではなく称号**（「光の使者」など・101 人中 25 人）なので渡さない。
-          # ⚠ 作品名と取り違えて答えていた（v1.2.0 のリリース前レビューの赤）。作品名・名乗りなどは #738（cure-api#400）の後。
-        }.compact
-      end
+      return hits.uniq {|girl| person_key(girl)}.first(PRECURE_LIMIT).map {|girl| precure_row(girl)}
     end
 
     # 🔴 **読みに行く先は、見出しに当たった記事の URL だけ**（モデルから URL を受け取らない・#654 → `ChatArticle`）。
@@ -210,9 +203,13 @@ module Makoto
     # 🔴 **記事が読めないのは外のサイトの都合**（403 / 404 / 時間切れ / HTML でない / 大きすぎる）なので Sentry へ
     # 送らない（ログだけ・#701）。こちらで直せないものを、訊かれるたびに 1 件ずつ積んでいた。
     # ⚠ 設定の誤り（`ConfigError`）や、こちらの不具合は今までどおり送る。
+    # 🔴 **SSRF の拒否（`rejected_host?` — 解決できない名前を含む）と pinning の失敗は送る**（#742）。配信の URL が
+    # 内側へ飛ばそうとした痕跡や、DNS・pinning の設定の誤りは、外のサイトの都合ではない。
     def unreadable_article?(name, error)
       return false unless name.to_s == 'read_news'
-      return error.is_a?(Ginseng::GatewayError) || error.is_a?(Timeout::Error)
+      return true if error.is_a?(Timeout::Error)
+      return false unless error.is_a?(Ginseng::GatewayError)
+      return !error.rejected_host? && !error.is_a?(Ginseng::PinningError)
     end
 
     def found(rows)

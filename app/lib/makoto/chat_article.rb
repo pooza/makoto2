@@ -60,14 +60,21 @@ module Makoto
     # @param url [String] ⚠ **増子が配信した URL だけを渡す**（→ クラスの冒頭）
     # @return [Hash] `{title:, text:}` ⚠ 読めなければ例外
     def read(url)
-      validator = @validator || Ginseng::PublicHost.validator
+      validator = self.class.https_only(@validator || Ginseng::PublicHost.validator)
       url = self.class.article_url(url)
-      response = Timeout.timeout(READ_DEADLINE, Ginseng::GatewayError, 'news: article deadline') do
-        http.get(url, {host_validator: validator, max_bytes: MAX_BYTES})
-      end
+      response = fetch(url, validator)
       type = response.headers['content-type'].to_s
       raise Ginseng::GatewayError, "news: not html (#{type})" unless type.include?('html')
       return self.class.extract(response.body.to_s)
+    end
+
+    # 🔴 **どのホップも https だけ**（リダイレクトで http へ落ちるのを止める・#742）。⚠ `PublicHost.validator` はホスト名
+    # だけを見る。⚠ `uri:` を受けると宣言した validator にだけ、ginseng は URI ごと渡す。nil を返せば拒否。
+    def self.https_only(validator)
+      return lambda do |host, uri: nil|
+        next nil unless uri&.scheme == 'https'
+        validator.call(host)
+      end
     end
 
     # 画像・写真のページなら元の記事の URL、そうでなければそのまま（→ `PHOTO_PAGES`）。
@@ -99,6 +106,16 @@ module Makoto
     end
 
     private
+
+    # 🔴 **例外のクラスを渡さず、外で包む**（#742）。`Timeout.timeout(秒, GatewayError)` だと、締め切りの例外が ginseng の
+    # 再送（`repeat` の `rescue => e`）に捕まり、再送を 1 以上にした日に締め切りが黙って消える。
+    def fetch(url, validator)
+      return Timeout.timeout(READ_DEADLINE) do
+        http.get(url, {host_validator: validator, max_bytes: MAX_BYTES})
+      end
+    rescue Timeout::Error
+      raise Ginseng::GatewayError, 'news: article deadline'
+    end
 
     def http
       return @http ||= quick(HTTP.new)

@@ -6,8 +6,7 @@ module Makoto
       {'precure_name' => 'キュアソード', 'human_name' => '剣崎 真琴'},
     ].freeze
 
-    def setup
-      super
+    setup do
       @next_id = 3000
     end
 
@@ -22,8 +21,15 @@ module Makoto
       return items.select {|item| names.include?(item.name)}
     end
 
-    def subject
-      return SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: SINGERS, girls: GIRLS)
+    def subject(dir: Dir.tmpdir)
+      return SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: SINGERS, girls: GIRLS, dir:)
+    end
+
+    def with_reviewed(groups)
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, SingerCandidates::REVIEWED), groups.to_yaml)
+        yield dir
+      end
     end
 
     # 🔴 **辞書に当たる名前は出さず、当たらない名前を曲数の多い順に出す**（#565）。
@@ -75,6 +81,66 @@ module Makoto
       kinds = mine(subject.exec, ['ひろがるスカイ!プリキュア', 'つぼみ', '高橋秀幸']).map(&:kind)
 
       assert_equal(['candidate', 'character', 'title'], kinds)
+    end
+
+    # 🔴 **判断済みの名前は候補に出さない**（毎月同じ名前を判断し直さない・#565）。⚠ 表の名前は正規化して当てる。
+    # ⚠ 曲データに出てこなくなった名前は `unused_reviewed` に出る。
+    def test_reviewed_names_leave_the_candidates
+      add_track('うた 1', '高橋秀幸')
+      add_track('うた 2', '新人 歌手')
+      groups = [{'reason' => '作家', 'noticed' => Date.new(2026, 12, 7), 'names' => ['高橋 秀幸', 'もういない人']}]
+      with_reviewed(groups) do |dir|
+        finder = subject(dir:)
+        kinds = mine(finder.exec, ['高橋秀幸', '新人歌手']).to_h {|item| [item.name, item.kind]}
+
+        assert_equal({'高橋秀幸' => 'reviewed', '新人歌手' => 'candidate'}, kinds)
+        assert_equal(['もういない人'], finder.unused_reviewed)
+      end
+    end
+
+    # 🔴 **表が壊れていれば止める**（黙って全部を候補に戻さない）。⚠ 表が無いのはよい。
+    def test_a_broken_reviewed_table_raises
+      add_track('うた 1', '高橋秀幸')
+      broken = [
+        [{'names' => ['高橋秀幸']}],
+        [{'reason' => '作家', 'names' => []}],
+        [{'reason' => '切れ端', 'names' => [{'WithVocal' => nil}]}],
+        [{'reason' => '作家', 'names' => ['高橋秀幸']}, {'reason' => '別', 'names' => ['高橋 秀幸']}],
+      ]
+      broken.each do |groups|
+        with_reviewed(groups) do |dir|
+          assert_raise(Ginseng::ValidateError) {subject(dir:).exec}
+        end
+      end
+
+      Dir.mktmpdir do |dir|
+        assert_equal('candidate', subject(dir:).kind_of('高橋秀幸'))
+      end
+    end
+
+    # 🔴 **配っている表は読める**（壊れていない・名前が重ならない）。
+    def test_the_shipped_reviewed_table_loads
+      finder = SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: SINGERS, girls: GIRLS)
+
+      assert_false(finder.reviewed.empty?)
+    end
+
+    # 🔴 **辞書が空なら止める**（全員を候補に出さない・#742）。
+    def test_exec_raises_without_the_dictionary
+      add_track('うた 1', '高橋秀幸')
+      finder = SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: [], girls: GIRLS)
+
+      assert_raise(Ginseng::GatewayError) {finder.exec}
+    end
+
+    # ⚠ `/girls` が引けなければ、それが分かる（一覧の先頭で言う・#742）。
+    def test_girls_available
+      config['/cure_api/url'] = 'https://cure-api.example'
+      stub_request(:get, 'https://cure-api.example/girls').to_return(status: 503)
+      finder = SingerCandidates.new(tracks: TrackRepository.new(track_db), singers: SINGERS)
+
+      assert_false(finder.girls_available?)
+      assert_true(subject.girls_available?)
     end
   end
 end

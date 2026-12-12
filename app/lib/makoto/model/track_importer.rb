@@ -26,6 +26,12 @@ module Makoto
     # 収集スクリプトの側を直すと「気づいた順に足す」形が成立しない。
     CORRECTIONS = 'track_corrections.yaml'.freeze
 
+    # 🔴 **供給元が間違えている名義の訂正表**（#565）。⚠ **曲名の訂正表と同じ形・同じ当て方**（`from` が
+    # 一致したときだけ正す）。⚠⚠ **歌手辞書（cure-api の `/singers`）に誤記を載せない**ために置く — 辞書は
+    # モロヘイヤのタグ付けにも使われるので、誤記を載せるとタグにも広がる（オーナー 2026-12-07）。
+    # ⚠ **どちらも正しい表記（使い分けている名義）は入れない**（それは辞書の側の話）。
+    ARTISTS = 'track_artists.yaml'.freeze
+
     # 🔴 **`kind` の分類を正す表**（#304）。⚠⚠ **曲名の訂正表とは別物** — **あちらは
     # 供給元の誤記、こちらは収集側の分類の外れ**（`kind` は iTunes 由来ではない）。
     # ⚠ **JSON を手で直さずこの表で当てる**のは、🔴 **`from` の歯止め**（一致した
@@ -113,6 +119,7 @@ module Makoto
         spoken: report_unused_names(:spoken, spoken),
         video: report_unused_names(:video, videos),
         correction: report_unused_entries(:correction, corrections),
+        artist: report_unused_entries(:artist, artists),
         kind: report_unused_entries(:kind, kinds),
       }.compact
       report
@@ -154,6 +161,7 @@ module Makoto
       spoken.names
       videos.names
       corrections
+      artists
       kinds
       # 🔴 **歌手の一覧もトランザクションの前に引く**（#497・v0.9.0 のリリース前レビューの黄）。⚠⚠ **中で
       # 初めて引くと、書き込みのロックを持ったまま cure-api を待つ。**⚠ 答えは `SoundtrackSong` が覚える。
@@ -186,7 +194,7 @@ module Makoto
           id: row[:trackId],
           collection_id: row[:collectionId],
           name: name,
-          artist_name: row[:artistName],
+          artist_name: corrected_artist(row),
           collection_name: row[:collectionName],
           release_date: release_date(row),
           duration: row[:trackTimeMillis],
@@ -269,6 +277,17 @@ module Makoto
       return name
     end
 
+    # 名義の訂正表を当てた名義（→ 上記 `ARTISTS`）。⚠ **当て方は曲名と同じ**（一致しなくなったら警告）。
+    def corrected_artist(row)
+      artist = row[:artistName].to_s
+      entry = artists[row[:trackId]]
+      return artist unless entry
+      return entry[:to] if artist == entry[:from]
+      logger.warn(track: 'artist', id: row[:trackId], state: correction_state(artist, entry),
+        expected: entry[:from], actual: artist)
+      return artist
+    end
+
     # ⚠ 消せる理由を分けて残す。**`fixed` なら供給元が直した / `unknown` なら別物に
     # 変わった**（後者は訂正表そのものを見直す）。
     def correction_state(name, correction)
@@ -307,7 +326,7 @@ module Makoto
       return @fixes
     end
 
-    def_delegators :fixes, :corrections, :kinds
+    def_delegators :fixes, :corrections, :artists, :kinds
 
     # ⚠ **`live` は毎回 false に落としてから立て直す。**ライブ用の定義が変わって
     # 外れた曲に、前回の投入で立てたフラグが残らないようにする。
