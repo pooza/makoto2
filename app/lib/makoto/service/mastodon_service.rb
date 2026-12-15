@@ -25,7 +25,7 @@ module Makoto
   #
   # ⚠ **迂回するとタグ付け・URL 正規化・画像添付が掛からない。**⚠⚠ **旧アカウントの
   # 朝挨拶に 10 年付いていた `#precure_fun` はモロヘイヤが付けたもの**で、
-  # **キュアスタ！のタグ＝コミュニティ側の導線**（→ docs/CLAUDE.md「北極星」）。
+  # **キュアスタ！のタグ＝コミュニティ側の導線**（→ docs/design.md「北極星」）。
   class MastodonService < Ginseng::Fediverse::MastodonService
     include Package
 

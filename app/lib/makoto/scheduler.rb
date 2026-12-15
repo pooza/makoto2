@@ -52,7 +52,7 @@ module Makoto
     # 次に足す枠が同じ検査を持つ保証が無い**（→ `CommentaryWindow`）。
     #
     # ⚠ **応答の経路には掛からない**（#18 / #29）。**窓が止めるのは自分から出すほうだけ**
-    # で、⚠⚠ **呼ばれて答えるのは割り込みではなく参加**（→ docs/CLAUDE.md）。
+    # で、⚠⚠ **呼ばれて答えるのは割り込みではなく参加**（→ docs/design.md）。
     def register(job)
       self.class.validate_window(job)
       warn_weak_windows(job)

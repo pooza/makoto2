@@ -99,7 +99,7 @@ module Makoto
 
     # 🔴 **長すぎる待ちは待たない**（上流 `#525`）。⚠⚠ **プロセスを何分も止めるのは
     # 呼び出し側の期待を超える** — ⚠ **「次の機会に回す」判断は枠を持つ側のもの**
-    # （→ docs/CLAUDE.md「投稿の欠落は詰めない」）。
+    # （→ docs/health.md「投稿の欠落は詰めない」）。
     def test_a_long_retry_after_gives_up
       stub_request(:get, URL).to_return(status: 429, headers: {'Retry-After' => '3600'})
       http = HTTP.new
@@ -143,7 +143,7 @@ module Makoto
     end
 
     # 🔴 **投稿数の制限（300 本 / 3 時間）の窓は待たずに 1 回で諦める**（#438）。⚠⚠ **追随する前は
-    # 1 秒おきに計 3 回叩いていた**（→ docs/CLAUDE.md の #425 の段落）。
+    # 1 秒おきに計 3 回叩いていた**（→ docs/upstream.md の #425 の段落）。
     #
     # ⚠⚠ **成り立つのは直に投稿するときだけ**（v0.7.2 のリリース前レビュー）— 🔴 **モロヘイヤ経由では
     # ヘッダが中継されない**（未検証 → pooza/mulukhiya-toot-proxy#4775・makoto2 側では持たない）、

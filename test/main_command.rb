@@ -1,5 +1,5 @@
 module Makoto
-  # ⚠⚠ **`makoto status` は当日に人が見る唯一の画面**（→ docs/CLAUDE.md「死活監視は
+  # ⚠⚠ **`makoto status` は当日に人が見る唯一の画面**（→ docs/health.md「死活監視は
   # 『生きているか』と『仕事をしているか』を分ける」）。
   #
   # 🔴 **`Health#ticked_at` は `errors` が見ているのに、この画面が見せていなかった**

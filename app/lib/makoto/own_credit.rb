@@ -123,7 +123,7 @@ module Makoto
       return CureApiService.normalize(value).gsub(CHORUS, '').gsub(SEPARATORS, '')
     end
 
-    # ⚠⚠ **`rescue` で拾わない**（→ docs/CLAUDE.md「fail-open な `rescue` の内側で
+    # ⚠⚠ **`rescue` で拾わない**（→ docs/repo-structure.md「fail-open な `rescue` の内側で
     # 設定値を読まない」）。⚠ **キーの有無だけを見る** — **値を読む側の失敗を
     # 握り潰すと、設定パスの typo が「名義を隠さない」に化ける。**
     def optional_config(key)

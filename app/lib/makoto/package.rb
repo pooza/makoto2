@@ -30,7 +30,7 @@ module Makoto
     # 飲まれ、「登録ジョブ 5 で健全」のまま 160 枠が沈黙する。**
     #
     # ⚠⚠ **fail-open な `rescue` にしない。**⚠ **キーの有無だけを見て、値を読む側の
-    # 失敗は握り潰さない**（→ docs/CLAUDE.md「fail-open な rescue の内側で設定値を
+    # 失敗は握り潰さない**（→ docs/repo-structure.md「fail-open な rescue の内側で設定値を
     # 読まない」）。`rescue` にすると、設定パスの typo が同じ穴に落ちる。
     def optional_config(key, default = nil)
       return default unless config.key?(key)
