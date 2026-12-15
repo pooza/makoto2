@@ -7,7 +7,7 @@ module Makoto
   # （→ [birthday-live.md](../../../docs/birthday-live.md)）。
   #
   # ⚠ **状態を持たない。**「いま何曲目か」を覚えず、**枠の番号から引く**。落ちて戻って
-  # きても並びが変わらない（→ `Timetable#index_at` / docs/CLAUDE.md「投稿の欠落は
+  # きても並びが変わらない（→ `Timetable#index_at` / docs/health.md「投稿の欠落は
   # 詰めない」）。⚠ **同じ日付・同じ枠数なら、何度組んでも同じ並びになること**が
   # この設計の前提。
   #

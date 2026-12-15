@@ -5,7 +5,7 @@ description: セッション開始時の進捗同期。「進捗を同期して�
 
 # セッション開始時の同期手順
 
-⚠ **この手順の正本はこのファイル**（#300 で `docs/CLAUDE.md` の「セッション開始時の同期手順」から移した）。`docs/CLAUDE.md` の同名の節はポインタ。
+⚠ **この手順の正本はこのファイル**（#300 で `docs/sync-notes.md` の「セッション開始時の同期手順」から移した）。`docs/sync-notes.md` の同名の節はポインタ。
 **「なぜそうするか」と踏んだ記録は `docs/CLAUDE.md` に残してある**（各段の「→」の先）。手順を足すときはここだけを直す。
 
 🔴 **この手順の本体は読むだけ。**外へ書く段（コメント・返信・👍・起票・マージ・マイルストーンの書き換え）は、**読んだ結果を報告して判断を仰いでから**行う。⚠ 例外は段ごとに書いてある（cure-api の眠っている PR のマージなど、オーナーが同期の中でやると決めたもの）。
@@ -44,7 +44,7 @@ gh pr list --repo pooza/makoto-scripts --state open   # 原稿の正本（privat
 - 🔴 **名前が引けなければ VPN を繋ぐ**（`bydo` / `rubicon` は自宅 LAN の中）。「名前が引けない」は「届かない」ではない
 - 🔴 **本番（`rubicon`）の再起動は日曜 08:30〜09:00 を避ける**（キュアスタ！の実況の時間）
 - 🔴 **当てるのは [deploy スキル](../deploy/SKILL.md)**（明示呼び出し・同期の中では当てない）
-- → 経緯: `docs/CLAUDE.md`「デプロイ・運用」、PR を当てた記録は各リリースの節
+- → 経緯: `docs/operations.md`「デプロイ・運用」、PR を当てた記録は各リリースの節
 
 ## 4. Dependabot
 
@@ -69,7 +69,7 @@ gh pr list --state merged --limit 8 --json number --jq '.[].number'
 - ⚠ **自動のレビューは PR を開いた時と draft を ready にした時しか走らない。**後から積んだコミットを見てほしいときは `@codex review` とコメントする
 - 🔴 **P2 は 1 巡だけ。**対応したら再レビューを頼まずに次へ（繰り返すと 10 巡いく）
 - ⚠ **`makoto-scripts`（原稿）の PR は Codex を通さず、オーナーのレビューだけでマージする**（2026-09-28）
-- → 規約の正本は [`ginseng-style` の docs/workflow.md](https://github.com/pooza/ginseng-style/blob/main/docs/workflow.md)（プラグイン `ginseng:codex-review`）。経緯: `docs/CLAUDE.md`「Codex」の各節
+- → 規約の正本は [`ginseng-style` の docs/workflow.md](https://github.com/pooza/ginseng-style/blob/main/docs/workflow.md)（プラグイン `ginseng:codex-review`）。経緯: `docs/sync-notes.md`「Codex」の各節
 
 ## 6. Sentry
 
@@ -104,7 +104,7 @@ grep -A4 'ginseng-' Gemfile.lock | grep -E 'remote|revision|tag'   # ピンの�
 見るのは 4 つ: ①**上流から届いた依頼**（makoto2 の open Issue のうち上流由来のもの・マイルストーンが空のまま放置されていないか）②**こちらから出した依頼の状態**（⚠⚠ `waiting:pr` が付いていたら止まっているのはこちら）③**ピンのずれ**（`Gemfile.lock` の `tag:` が上流の最新からどれだけ離れているか）④**規約の正本が動いていないか**（`ginseng-style` の `docs/workflow.md` / `ruby.md` / `writing.md`。⚠ `.rubocop.yml` は `inherit_gem` なので、上げた日に lint の判定が変わる）。
 
 - 🔴 **`ginseng-*` には専任のエージェントがいる。こちらは催促までで止め、マージしない**
-- → 経緯と分担: `docs/CLAUDE.md`「`ginseng-*` との往復」
+- → 経緯と分担: `docs/ginseng.md`「`ginseng-*` との往復」
 
 ## 9. cure-api
 

@@ -368,4 +368,4 @@ nginx の `/makoto` ロケーションは Mastodon フォークの vhost 側に�
 
 ✅ **2026-07-31 に 2 台とも削除・反映済み**（`pooza/chubo2#99` クローズ）。`location ^~ /makoto/sidekiq` と `location ^~ /makoto` の計 9 行を削除し、`nginx -t` 通過後に reload。**両ホストとも 502 → 404 になったことを確認済み。**
 
-**makoto2 では管理コンソールそのものを作らない。** 運用操作は CLI で行う（→ [CLAUDE.md](CLAUDE.md) の「管理操作は CLI で行う」）。旧実装で Issue が立っていた「WebUI からの辞書更新」も、WebUI ではなく CLI として作る。
+**makoto2 では管理コンソールそのものを作らない。** 運用操作は CLI で行う（→ [design.md](design.md) の「管理操作は CLI で行う」）。旧実装で Issue が立っていた「WebUI からの辞書更新」も、WebUI ではなく CLI として作る。
