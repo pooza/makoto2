@@ -590,6 +590,12 @@ properties:
         properties:
           path:
             type: string
+      # 他の作品のプリキュアへの感想（#762）。⚠ 必須にしない（無ければ添えない）。
+      impressions:
+        type: object
+        properties:
+          path:
+            type: string
       # 実況の窓の中の返事（#599）。
       commentary:
         type: object
