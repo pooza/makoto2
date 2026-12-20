@@ -6,7 +6,7 @@ module Makoto
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
   # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順）・作品での役割（→ `ChatThemes`） |
-  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ |
+  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ・真琴の感想 |
   # | `read_news` | サンクルミエール通信の記事（増子が配信した URL だけ・#654 → `ChatArticle`） | 記事の題・本文の始め |
   #
   # ⚠ **少ないほど誤用が減る**ので、作品を引く道具は持たせない — cure-api の `/series` は作品名しか返さず
@@ -35,11 +35,8 @@ module Makoto
     # ⚠ 歌の曲だけ（劇伴・カラオケ・インストは「お勧めの曲」にならない）。
     SONG_KINDS = ['vocal', 'tv_size'].freeze
     SONG_LIMIT = 8
-    PRECURE_LIMIT = 5
     # cure-api の `/girls` を引き直す間隔。⚠ 100 人ほどで変わるのは新番組のときだけ。
     GIRLS_TTL = 24 * 60 * 60
-    # `/girls` のうち、名前で当てる列。
-    GIRL_NAME_KEYS = ['precure_name', 'human_name', 'cast_name'].freeze
     # これより短い本文は「ほとんど読めなかった」とみなす（字・#654）。
     THIN_ARTICLE_LENGTH = 200
     THIN_ARTICLE_NOTE = '本文がほとんど読めなかった（画像だけのページなど）。同じ話題の別の見出しの記事を読んでもよい'.freeze
@@ -78,6 +75,8 @@ module Makoto
           forms があれば、そこに並んだ名前はどれも同じ人の別の姿。
           favorites はその人の好きなもの・趣味（載っている人だけ）。
           catchphrase はその姿の名乗り、color はテーマカラー、motif はモチーフ（どれも載っている人だけ）。
+          impression は、その人へのあなた自身の感想。if_asked は、その人のことを詳しく訊かれたときだけ話してよい事実。
+          note は、その人のことを話すときに必ず守る決まり（どれもある人だけ）。
         TEXT
         input_schema: {
           type: 'object',
@@ -126,11 +125,13 @@ module Makoto
     # @param http [HTTP, nil] ⚠ テストが差し替える
     # @param news [ChatNews, nil] ⚠ テストが差し替える
     # @param article [ChatArticle, nil] ⚠ テストが差し替える
-    def initialize(tracks: nil, http: nil, news: nil, article: nil)
+    # @param impressions [Impressions, nil] ⚠ テストが差し替える（手元に makoto-scripts があると結果が変わるため）
+    def initialize(tracks: nil, http: nil, news: nil, article: nil, impressions: nil)
       @tracks = tracks
       @http = http
       @news = news
       @article = article
+      @impressions = impressions
       # cure-api の一覧（`/girls`・`/singers`・`/themes`・`/series`）。⚠ 引けた時刻と、引けなかった時刻を一覧ごとに持つ。
       @lists = {}
     end

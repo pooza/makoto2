@@ -3,6 +3,10 @@ module Makoto
   # ⚠ `ChatTools` から切り出した（#675 で `Metrics/ClassLength` に当たった）。
   # ⚠ `girls` は取り込む側のもの。
   module ChatPrecure
+    PRECURE_LIMIT = 5
+    # `/girls` のうち、名前で当てる列。
+    GIRL_NAME_KEYS = ['precure_name', 'human_name', 'cast_name'].freeze
+
     private
 
     # 1 人ぶんの結果（→ `ChatTools#lookup_precure`）。空の項目は付けない。
@@ -20,7 +24,14 @@ module Makoto
         motif: fact_of(girl, same, 'motif'),
         # 🔴 **cure-api の `title` は作品名ではなく称号**（「光の使者」など・101 人中 25 人）なので渡さない。
         # ⚠ 作品名と取り違えて答えていた（v1.2.0 のリリース前レビューの赤）。
+        **impression_of(girl, same),
       }.compact
+    end
+
+    # 真琴の感想（→ `Impressions`・#762）。⚠ 原稿は 1 人に 1 つなので、引いた姿に無ければ同じ人の別の姿のものを添える。
+    def impression_of(girl, rows)
+      @impressions ||= Impressions.new
+      return [girl, *rows].filter_map {|row| @impressions.find(row['girl_name'])}.first || {}
     end
 
     # 同じ人の行（自分を含む）。🔴 **名前で決め打ちしない**（新しい作品で増えても追いつく・#707）。

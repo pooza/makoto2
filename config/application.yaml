@@ -713,6 +713,10 @@ chat:
     # 🔴 **足した設定の台帳**（#526・正本は makoto-scripts の `ledger.md`）。本人の記憶として指示書に足す。
     # makoto2 のディレクトリからの相対か絶対。⚠ 無ければ渡さない（手元・CI）。⚠ 書き換えたら常駐の再起動が要る。
     path: ../makoto-scripts/ledger.md
+  impressions:
+    # 🔴 **他の作品のプリキュアへの真琴の感想**（#762・正本は makoto-scripts の `chat/impressions.yaml`）。
+    # `lookup_precure` の結果に添える。⚠ パスの書き方・無いとき・再起動は、上の台帳と同じ。
+    path: ../makoto-scripts/chat/impressions.yaml
   commentary:
     # 🔴 **強い窓（日曜 08:30〜09:00）の中では、遅れた返事を出さない**（#599・#172 の決定 2026-11-09 オーナー）。
     # 実況はその場の話なので、遅れて着いた返事は流れに合わない。受けてからこの時間を超えたら捨てて黙る。

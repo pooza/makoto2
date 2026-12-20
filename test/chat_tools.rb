@@ -12,7 +12,7 @@ module Makoto
 
     def setup
       super
-      @tools = ChatTools.new(tracks: TrackRepository.new(track_db))
+      @tools = ChatTools.new(tracks: TrackRepository.new(track_db), impressions: Impressions.new('/nonexistent/impressions.yaml'))
       stub_singers
       stub_themes([])
     end
@@ -444,6 +444,21 @@ module Makoto
       row = rows(@tools.call('lookup_precure', {'query' => 'スカイ'})).first
 
       ['catchphrase', 'color', 'motif'].each {|key| assert_false(row.key?(key))}
+    end
+
+    # 🔴 **真琴の感想を添える**（#762）。⚠ 別の姿で引いても同じ人のものを添え、原稿に無い人には付けない。
+    def test_lookup_precure_passes_impressions
+      stub_girls((GIRLS + TWO_FORMS).to_json)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, 'impressions.yaml')
+        File.write(path, {'cure_bloom' => {'text' => '感想', 'if_asked' => ['事実'], 'note' => '決まり', 'basis' => '控え'}}.to_yaml)
+        tools = ChatTools.new(impressions: Impressions.new(path))
+        bright = rows(tools.call('lookup_precure', {'query' => 'ブライト'})).first
+
+        assert_equal(['感想', ['事実'], '決まり'], bright.values_at('impression', 'if_asked', 'note'))
+        assert_false(bright.key?('basis'))
+        assert_false(rows(tools.call('lookup_precure', {'query' => 'スカイ'})).first.key?('impression'))
+      end
     end
 
     # ⚠ 姿が 1 つの人には `forms` を付けない。⚠ 変身前の名前か声優が空の行はまとめない（取り違えない）。
