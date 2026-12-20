@@ -169,7 +169,6 @@ module Makoto
       tools.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
       errors = [
         Ginseng::GatewayError.rejected_host("Rejected host 'evil.example'"),
-        Ginseng::GatewayError.rejected_host("Rejected host 'gone.example' (unresolvable)", :unresolvable_host),
         Ginseng::PinningError.new('pinning'),
       ]
       errors.each do |error|
@@ -178,7 +177,24 @@ module Makoto
         assert_true(tools.call('read_news', {'query' => '感謝祭'}).error?)
       end
 
-      assert_equal([Ginseng::GatewayError, Ginseng::GatewayError, Ginseng::PinningError], reported)
+      assert_equal([Ginseng::GatewayError, Ginseng::PinningError], reported)
+    end
+
+    # 🔴 **拒否のうち、ドメインが引けない・公開のサイトが http へ落としただけのものは送らない**（外のサイトの都合・#764）。
+    def test_a_rejection_on_the_site_side_is_not_reported
+      config['/chat/news/enabled'] = true
+      article = FakeArticle.new
+      tools = ChatTools.new(tracks: TrackRepository.new(track_db), news: FakeNews.new, article:)
+      reported = []
+      tools.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
+      [:unresolvable_host, ChatArticle::INSECURE_SCHEME].each do |rejection|
+        error = Ginseng::GatewayError.rejected_host("Rejected host 'news.example'", rejection)
+        article.define_singleton_method(:read) {|_url| raise error}
+
+        assert_true(tools.call('read_news', {'query' => '感謝祭'}).error?)
+      end
+
+      assert_equal([], reported)
     end
 
     def test_read_news_is_an_error_when_news_is_disabled

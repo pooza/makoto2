@@ -47,6 +47,8 @@ module Makoto
         '\\1/detail/\\2/',
       ],
     ].freeze
+    # https でない行き先を通さなかった理由（`GatewayError#rejection`・#764）。⚠ 行き先が公開のアドレスのときだけ付ける。
+    INSECURE_SCHEME = :insecure_scheme
     # 本文として見ない要素。
     NOISE = 'script, style, noscript, nav, header, footer, aside, form, iframe, svg, button'.freeze
 
@@ -70,10 +72,15 @@ module Makoto
 
     # 🔴 **どのホップも https だけ**（リダイレクトで http へ落ちるのを止める・#742）。⚠ `PublicHost.validator` はホスト名
     # だけを見る。⚠ `uri:` を受けると宣言した validator にだけ、ginseng は URI ごと渡す。nil を返せば拒否。
+    #
+    # 🔴 **https でなくても、行き先の判定は先に通す**（#764）。内側のアドレスへの http（SSRF の典型の形）は今までどおり
+    # ただの拒否にし、公開のサイトが http へ落としただけのものにだけ `INSECURE_SCHEME` を付ける。⚠ どちらも読みに行かない。
     def self.https_only(validator)
       return lambda do |host, uri: nil|
-        next nil unless uri&.scheme == 'https'
-        validator.call(host)
+        allowed = validator.call(host)
+        next allowed if !allowed || uri&.scheme == 'https'
+        message = "Rejected host '#{host}' (not https)"
+        raise Ginseng::GatewayError.rejected_host(message, INSECURE_SCHEME)
       end
     end
 
