@@ -8,16 +8,29 @@ module Makoto
   # ⚠ 引けなくても道具は止めない（役割を付けずに返す）。
   module ChatThemes
     INSTRUMENTAL = '（インストゥルメンタル）'.freeze
+    # 🔴 **同じ題の別の曲**（題 => その題で役割を付けない名義）。曲名だけで当てるので、ここに無いと別の曲の役割が付く。
+    # ⚠ 同じ曲のカバーは書かない（役割を付けてよい）。「ここにいるよ」は作詞・作曲が違う（宮本佳那子さんの盤と、
+    # Max Heart の挿入歌・v1.5.0 のリリース前レビュー）。
+    NAMESAKES = {'ここにいるよ' => ['宮本佳那子']}.freeze
     LAST_BRACKET = /(?:#{TrackName::BRACKETS})[[:space:]]*\z/
 
     private
 
-    # 曲名 => 添える役割の並び。⚠ 無ければ空配列。
-    def themes_of(name, index)
-      keys = theme_keys(name)
+    # 曲 => 添える役割の並び。⚠ 無ければ空配列。
+    def themes_of(track, index)
+      keys = theme_keys(track[:name])
+      return [] if namesake?(keys, track[:artist_name])
       key = keys.find {|k| index[:exact].key?(k)}
       return index[:exact][key] if key
       return index[:base][keys.last] || []
+    end
+
+    def namesake?(keys, artist)
+      artist = CureApiService.normalize(artist.to_s)
+      return NAMESAKES.any? do |title, artists|
+        next false unless keys.include?(TrackImporter.dedupe_key(title))
+        artists.any? {|name| artist.include?(name)}
+      end
     end
 
     # 突き合わせる鍵を、詳しいものから順に並べる。
@@ -37,6 +50,7 @@ module Makoto
       return index_themes(records, titles)
     rescue => e
       logger.warn(chat: 'tool', list: 'themes', message: 'unavailable', error_class: e.class.name)
+      report_error(e, chat: 'tool', list: 'themes') unless e.is_a?(self.class::BackingOff)
       return {exact: {}, base: {}}
     end
 
@@ -50,9 +64,8 @@ module Makoto
 
     def index_themes(records, titles)
       index = {exact: {}, base: {}}
-      records.each do |record|
-        title = record['title'].to_s
-        next if title.empty?
+      usable_themes(records).each do |record|
+        title = record['title']
         row = theme_row(record, titles)
         {
           exact: TrackImporter.dedupe_key(title),
@@ -60,6 +73,21 @@ module Makoto
         }.each {|kind, key| (index[kind][key] ||= []).push(row)}
       end
       return index
+    end
+
+    # 🔴 **形の崩れた行だけを飛ばす**（1 行のために、全曲の役割を消さない）。⚠ 飛ばしたことは残す。Sentry へは 1 回だけ。
+    def usable_themes(records)
+      usable, broken = records.partition do |record|
+        record['title'].is_a?(String) && !record['title'].empty?
+      end
+      return usable if broken.empty?
+      logger.warn(chat: 'tool', list: 'themes', message: 'broken rows', count: broken.size)
+      unless @broken_themes_reported
+        @broken_themes_reported = true
+        error = Ginseng::GatewayError.new("themes: #{broken.size} broken rows")
+        report_error(error, chat: 'tool', list: 'themes')
+      end
+      return usable
     end
 
     # ⚠ 劇中で歌の無い演奏だけが流れた曲は、題の末尾の印を役割のほうへ移す。

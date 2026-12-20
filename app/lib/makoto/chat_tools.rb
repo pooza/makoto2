@@ -170,7 +170,7 @@ module Makoto
           album: row[:collection_name],
           released: row[:release_date]&.to_s,
         }
-        themes = themes_of(row[:name], index)
+        themes = themes_of(row, index)
         themes.empty? ? song : song.merge(themes:)
       end
     end
