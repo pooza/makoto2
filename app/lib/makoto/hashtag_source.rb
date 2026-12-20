@@ -1,7 +1,7 @@
 module Makoto
   # 本文の最終行にハッシュタグを足す `PostingJob` の `source`（#64）。
   #
-  # ⚠⚠ **最終行をハッシュタグだけの行にする**（→ docs/CLAUDE.md「リハーサルを見て
+  # ⚠⚠ **最終行をハッシュタグだけの行にする**（→ docs/birthday-live.md「リハーサルを見て
   # 決めた微調整」）。本文の末尾に続けて書かない。
   #
   # ⚠⚠ **これは Mastodon の仕様に由来する**（2026-08-19 訂正）。⚠ **かつてここに
@@ -132,7 +132,7 @@ module Makoto
     # UTF-8 でも ASCII-8BIT を `UndefinedConversionError` にしていた**ので、⚠ **ラベルだけを
     # 剥がす `utf8` を暫定で挟んでいた**（`pooza/ginseng-fediverse#265` → **#266**）。
     # ✅ **1.8.31 で入口が直った**ので落とした。⚠⚠ **こちらに回避策を残さない**
-    # （→ docs/CLAUDE.md「`ginseng-*` との往復」）。
+    # （→ docs/ginseng.md「`ginseng-*` との往復」）。
     #
     # 🔴 **タグを足す都合で投稿そのものを失わない**（元の判断はそのまま）ので、
     # ⚠ **`ValidateError` は握ってタグ無しで返す。**⚠⚠ **黙らせない** —

@@ -9,7 +9,8 @@
 # 重み: size:L = 8 / size:M = 3 / size:S = 1 / 無し = 0。
 set -u
 repo=pooza/makoto2
-doc=${1:-docs/CLAUDE.md}
+# 🔴 表は 2 か所にある: 開いている箱は docs/CLAUDE.md、閉じた箱は docs/archive/milestones-*.md（#767 で分けた）。
+if [ $# -gt 0 ]; then docs=("$@"); else docs=(docs/CLAUDE.md docs/archive/milestones-*.md); fi
 # 説明文の重みは、最後に出てくる「重み N」か「重み A → B」の B（足した行と末尾の合計のどちらでも拾う）。
 gh api --paginate "repos/$repo/milestones?state=all&per_page=100" --jq '.[] | "\(.title)\t\(.state)\t\(
     [.description // "" | scan("重み\\s*([0-9]+)(?:\\s*→\\s*([0-9]+))?")] | last // [null] | .[1] // .[0] // "-")"' |
@@ -22,7 +23,7 @@ gh api --paginate "repos/$repo/milestones?state=all&per_page=100" --jq '.[] | "\
     # ⚠ docs の表の行はセルの数で見る（重みの欄に説明文が出たら列が崩れている）。
     row=$(awk -v tag="$title" 'index($0, "| `" tag "`") == 1 || index($0, "| ~~`" tag "`~~") == 1 {
       n = gsub(/\|/, "|"); c = split($0, a, "|"); gsub(/^ +| +$/, "", a[c - 1])
-      printf "表=%s%s", a[c - 1], (n == 4 ? "" : " ⚠ 列がずれている"); exit }' "$doc")
+      printf "表=%s%s", a[c - 1], (n == 4 ? "" : " ⚠ 列がずれている"); exit }' "${docs[@]}")
     # ⚠ 説明文に重みを書いていない箱は「-」（書いていないものは古くならない・ずれではない）。
     mark=""
     table=${row#表=}

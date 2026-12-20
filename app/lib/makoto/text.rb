@@ -25,7 +25,7 @@ module Makoto
   # ⚠ **実体は `Ginseng::Fediverse::Text.to_utf8`**（`ginseng-fediverse#248` /
   # `#265` で決着し、`#277` で `TagContainer` から出た形・v3.1.0・#381）。
   # ⚠⚠ **こちらへ写さない** — **ラベルの貼り替えと `encode` の使い分けは、
-  # 一度こちらで間違えて上流に直してもらった箇所**（→ docs/CLAUDE.md
+  # 一度こちらで間違えて上流に直してもらった箇所**（→ docs/ginseng.md
   # 「`ginseng-*` との往復」・`HashtagSource#create_tags` の経緯）。
   #
   # | 来たもの | どうなる |

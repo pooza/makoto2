@@ -72,7 +72,7 @@ module Makoto
       end
     end
 
-    # ⚠⚠ **既存のリハーサルの書き方**（→ docs/CLAUDE.md リリース手順 4）と ISO 8601 は通る。
+    # ⚠⚠ **既存のリハーサルの書き方**（→ docs/release.md リリース手順 4）と ISO 8601 は通る。
     def test_existing_forms_pass
       ['2026-11-04 11:58:00 +0900', '2026-11-04T11:58:00+09:00', '2026-11-04 11:58'].each do |value|
         with_env(start: value) do
