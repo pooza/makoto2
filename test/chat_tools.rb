@@ -184,6 +184,30 @@ module Makoto
       assert_not_requested(themes)
     end
 
+    # 🔴 **期限の切れた一覧を持っているときも同じ**（PR #773 の Codex の P2）。⚠ 古い一覧で役割は付ける。
+    def test_search_songs_uses_expired_themes_while_backing_off
+      themes = stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
+      @tools.instance_variable_get(:@lists).each_value {|state| state[:at] = Time.at(0)}
+      stub_request(:get, singers_url).to_return(status: 503)
+
+      assert_not_nil(themes_for('ラブリンク'))
+      assert_requested(themes, times: 1)
+    end
+
+    # ⚠ `/themes` の取り直しに落ちたら、`/series` は取り直しに行かない。
+    def test_search_songs_stops_at_the_first_failing_list
+      stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
+      @tools.instance_variable_get(:@lists).each_value {|state| state[:at] = Time.at(0)}
+      stub_request(:get, cure_list('themes')).to_return(status: 503)
+
+      assert_not_nil(themes_for('ラブリンク'))
+      assert_requested(:get, cure_list('series'), times: 1)
+    end
+
     # read_news の見出し（`ChatNews` の代わり）。
     class FakeNews
       def find(query)

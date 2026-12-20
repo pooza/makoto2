@@ -32,19 +32,20 @@ module Makoto
     end
 
     def themes_index
-      return {exact: {}, base: {}} unless themes_available?
-      records = list('themes')
-      titles = list('series').to_h {|series| [series['key'], series['title']]}
+      records = theme_list('themes')
+      titles = theme_list('series').to_h {|series| [series['key'], series['title']]}
       return index_themes(records, titles)
     rescue => e
       logger.warn(chat: 'tool', list: 'themes', message: 'unavailable', error_class: e.class.name)
       return {exact: {}, base: {}}
     end
 
-    # ⚠ cure-api の他の一覧が引けなかった直後なら、続けて待ちに行かない（待ちが一覧の数だけ伸びる・#680 の B1）。
-    def themes_available?
-      return true if ['themes', 'series'].all? {|path| @lists.dig(path, :records)}
-      return @lists.values.none? {|state| backing_off?(state[:failed_at])}
+    # 🔴 **cure-api のどれかの一覧が引けなかった直後なら、続けて待ちに行かない**（待ちが一覧の数だけ伸びる・#680 の B1）。
+    # ⚠ 前に引けた一覧があれば、期限が切れていてもそれを使う。
+    def theme_list(path)
+      return list(path) if @lists.values.none? {|state| backing_off?(state[:failed_at])}
+      return @lists.dig(path, :records) if @lists.dig(path, :records)
+      raise self.class::BackingOff, 'cure-api: backing off'
     end
 
     def index_themes(records, titles)
