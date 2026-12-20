@@ -168,6 +168,25 @@ module Makoto
       end
     end
 
+    # 🔴 **同じ題の別の曲には、役割を付けない**（宮本佳那子さんの「ここにいるよ」）。⚠ 元の曲には付ける。
+    def test_search_songs_tells_namesakes_apart
+      stub_themes([{series: 'dokidoki', role: '挿入歌', period: '第8話', title: 'ここにいるよ', singer: '別の歌手'}])
+      index = @tools.send(:themes_index)
+
+      assert_empty(@tools.send(:themes_of, {name: 'ここにいるよ', artist_name: '宮本 佳那子'}, index))
+      assert_equal(1, @tools.send(:themes_of, {name: 'ここにいるよ', artist_name: '別の歌手'}, index).size)
+    end
+
+    # 🔴 **形の崩れた行だけを飛ばし、残りの役割は付ける**。⚠ Sentry へ送るのは 1 回だけ。
+    def test_search_songs_skips_broken_theme_rows
+      reported = []
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error.message)}
+      stub_themes(THEMES + [{series: 'dokidoki', role: 'ED', title: 1}])
+
+      2.times {assert_not_nil(themes_for('ラブリンク'))}
+      assert_equal(['themes: 1 broken rows'], reported)
+    end
+
     # ⚠ 劇中で歌の無い演奏だけが流れた曲は、役割にそう書く。
     def test_search_songs_marks_an_instrumental_role
       stub_themes
@@ -177,11 +196,14 @@ module Makoto
 
     # ⚠ `/themes` が引けなくても、道具は止めない（役割を付けずに返す）。
     def test_search_songs_survives_without_themes
+      reported = []
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error)}
       stub_request(:get, cure_list('themes')).to_return(status: 503)
       result = @tools.call('search_songs', {'query' => 'しまうま'})
 
       assert_false(result.error?)
       assert_equal([nil], rows(result).map {|row| row['themes']})
+      assert_equal(1, reported.size)
     end
 
     # 🔴 **cure-api が落ちているとき、一覧の数だけ続けて待たない**（#680 の B1）。
