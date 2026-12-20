@@ -25,7 +25,7 @@ disable-model-invocation: true
 
 ```sh
 gh issue create --title '<種別>: <要旨>' --body-file <本文> --label size:S --milestone '0.9'
-gh issue edit <n> --milestone '<移す先>'          # 移す（⚠ 箱から外すのは --remove-milestone）
+gh issue edit <n> --milestone '<移す先>'          # 移す（⚠ 箱から外すのは gh api -X PATCH repos/pooza/makoto2/issues/<n> -F milestone=null。--remove-milestone は無い版がある）
 ```
 
 - 題の頭は `fix:` / `feat:` / `docs:` / `chore:` / `設計検討:` など（既存の Issue に合わせる）
