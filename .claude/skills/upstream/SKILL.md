@@ -69,5 +69,5 @@ bundle exec rake config:lint
 
 - 題は `chore: ginseng-core <旧> → <新>・ginseng-fediverse <旧> → <新>（#n）`。本文に、読んだ major ごとの「makoto2 に当たるか」の表、テストを直したならその理由、下見の比較の結果を書く
 - ⚠ 依存の版上げは常駐の挙動を変えうるので、**マージしたら [deploy スキル](../deploy/SKILL.md) で `bydo` に当てて確かめる**（ユーザーの指示で）
-- 記録は `docs/CLAUDE.md` の「`ginseng-*` との往復」の下に `#### ✅ 追随した（YYYY-MM-DD・#n）` で（何が変わり、何を畳み、何を確かめたか）
+- 記録は `docs/upstream.md`「上流に追随する当番が無い」の下（新しい順の先頭）に `### ✅ 追随した（YYYY-MM-DD・#n）` で（何が変わり、何を畳み、何を確かめたか）
 - ⚠ 上流の Issue（makoto2 から出したもの）が閉じていなければ、そのことを makoto2 の Issue に書いて残す（例: #525 は上流 `ginseng-core#739` が open のまま）

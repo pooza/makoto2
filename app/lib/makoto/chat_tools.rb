@@ -5,8 +5,8 @@ module Makoto
   #
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
-  # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順） |
-  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ |
+  # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順）・作品での役割（→ `ChatThemes`） |
+  # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ・真琴の感想 |
   # | `read_news` | サンクルミエール通信の記事（増子が配信した URL だけ・#654 → `ChatArticle`） | 記事の題・本文の始め |
   #
   # ⚠ **少ないほど誤用が減る**ので、作品を引く道具は持たせない — cure-api の `/series` は作品名しか返さず
@@ -27,6 +27,7 @@ module Makoto
     include ChatLookup
     include ChatCureLists
     include ChatPrecure
+    include ChatThemes
 
     # cure-api を引かずにいるあいだの失敗（→ クラスの冒頭）。
     class BackingOff < StandardError; end
@@ -34,14 +35,13 @@ module Makoto
     # ⚠ 歌の曲だけ（劇伴・カラオケ・インストは「お勧めの曲」にならない）。
     SONG_KINDS = ['vocal', 'tv_size'].freeze
     SONG_LIMIT = 8
-    PRECURE_LIMIT = 5
     # cure-api の `/girls` を引き直す間隔。⚠ 100 人ほどで変わるのは新番組のときだけ。
     GIRLS_TTL = 24 * 60 * 60
-    # `/girls` のうち、名前で当てる列。
-    GIRL_NAME_KEYS = ['precure_name', 'human_name', 'cast_name'].freeze
     # これより短い本文は「ほとんど読めなかった」とみなす（字・#654）。
     THIN_ARTICLE_LENGTH = 200
     THIN_ARTICLE_NOTE = '本文がほとんど読めなかった（画像だけのページなど）。同じ話題の別の見出しの記事を読んでもよい'.freeze
+    # 記事を拒否した理由のうち、外のサイトの都合でしかないもの（`GatewayError#rejection`・#764）。
+    SITE_REJECTIONS = [:unresolvable_host, ChatArticle::INSECURE_SCHEME].freeze
     # 名義の空白を落として当てる（曲データは「池田 彩 & 工藤真由」も「宮本佳那子」もある）。
     ARTIST_WITHOUT_SPACES = Sequel.function(:replace,
       Sequel.function(:replace, :artist_name, ' ', ''), '　', '')
@@ -54,6 +54,8 @@ module Makoto
           曲名・歌手名・収録盤のどれかに含まれる語で絞れる。語を空にすると、いちばん新しい曲から返す。
           歌手のあだ名（くどまゆ など）は、歌手辞書にあれば本名に読み替えて引く。
           最近の曲やお勧めの曲を訊かれたとき、知らない曲名を確かめたいときに使う。
+          themes は、その曲がどの作品のオープニング（OP）・エンディング（ED）・挿入歌だったか（載っている曲だけ）。
+          period は使われた話数、singer は劇中で歌った人。artist と違えば、その行は別の人が歌った盤。
         TEXT
         input_schema: {
           type: 'object',
@@ -73,6 +75,8 @@ module Makoto
           forms があれば、そこに並んだ名前はどれも同じ人の別の姿。
           favorites はその人の好きなもの・趣味（載っている人だけ）。
           catchphrase はその姿の名乗り、color はテーマカラー、motif はモチーフ（どれも載っている人だけ）。
+          impression は、その人へのあなた自身の感想。if_asked は、その人のことを詳しく訊かれたときだけ話してよい事実。
+          note は、その人のことを話すときに必ず守る決まり（どれもある人だけ）。
         TEXT
         input_schema: {
           type: 'object',
@@ -121,12 +125,14 @@ module Makoto
     # @param http [HTTP, nil] ⚠ テストが差し替える
     # @param news [ChatNews, nil] ⚠ テストが差し替える
     # @param article [ChatArticle, nil] ⚠ テストが差し替える
-    def initialize(tracks: nil, http: nil, news: nil, article: nil)
+    # @param impressions [Impressions, nil] ⚠ テストが差し替える（手元に makoto-scripts があると結果が変わるため）
+    def initialize(tracks: nil, http: nil, news: nil, article: nil, impressions: nil)
       @tracks = tracks
       @http = http
       @news = news
       @article = article
-      # cure-api の一覧（`/girls` と `/singers`）。⚠ 引けた時刻と、引けなかった時刻を一覧ごとに持つ。
+      @impressions = impressions
+      # cure-api の一覧（`/girls`・`/singers`・`/themes`・`/series`）。⚠ 引けた時刻と、引けなかった時刻を一覧ごとに持つ。
       @lists = {}
     end
 
@@ -156,13 +162,16 @@ module Makoto
       records = narrow(tracks.dataset.where(kind: SONG_KINDS), query)
       rows = records.reverse(:release_date, :id).limit(SONG_LIMIT * 5).all
       rows = rows.uniq {|row| row[:dedupe_key]}.first(SONG_LIMIT)
+      index = themes_index
       return rows.map do |row|
-        {
+        song = {
           title: row[:name],
           artist: row[:artist_name],
           album: row[:collection_name],
           released: row[:release_date]&.to_s,
         }
+        themes = themes_of(row, index)
+        themes.empty? ? song : song.merge(themes:)
       end
     end
 
@@ -203,13 +212,14 @@ module Makoto
     # 🔴 **記事が読めないのは外のサイトの都合**（403 / 404 / 時間切れ / HTML でない / 大きすぎる）なので Sentry へ
     # 送らない（ログだけ・#701）。こちらで直せないものを、訊かれるたびに 1 件ずつ積んでいた。
     # ⚠ 設定の誤り（`ConfigError`）や、こちらの不具合は今までどおり送る。
-    # 🔴 **SSRF の拒否（`rejected_host?` — 解決できない名前を含む）と pinning の失敗は送る**（#742）。配信の URL が
-    # 内側へ飛ばそうとした痕跡や、DNS・pinning の設定の誤りは、外のサイトの都合ではない。
+    # 🔴 **SSRF の拒否（`rejected_host?`）と pinning の失敗は送る**（#742）。配信の URL が内側へ飛ばそうとした痕跡や、
+    # pinning の設定の誤りは、外のサイトの都合ではない。⚠ **拒否のうち `SITE_REJECTIONS` だけは外のサイトの都合**（#764）。
     def unreadable_article?(name, error)
       return false unless name.to_s == 'read_news'
       return true if error.is_a?(Timeout::Error)
       return false unless error.is_a?(Ginseng::GatewayError)
-      return !error.rejected_host? && !error.is_a?(Ginseng::PinningError)
+      return false if error.is_a?(Ginseng::PinningError)
+      return !error.rejected_host? || SITE_REJECTIONS.include?(error.rejection)
     end
 
     def found(rows)
@@ -227,10 +237,13 @@ module Makoto
       end
       return records if query.empty?
       pattern = "%#{escape_like(query)}%"
-      return records.where(
-        Sequel.ilike(:name, pattern) | Sequel.ilike(:artist_name, pattern) |
-        Sequel.ilike(:collection_name, pattern),
-      )
+      found = Sequel.ilike(:name, pattern) | Sequel.ilike(:artist_name, pattern) |
+        Sequel.ilike(:collection_name, pattern)
+      # 🔴 **曲名は正規化した鍵でも引く**（#757）。供給元には濁点が別の文字に分かれた曲名があり、見た目が同じでも
+      # 当たらない（宮本佳那子さんの「HUGっと! 未来☆ドリーマー」を、無いものとして打ち消した）。⚠ 記号だけの語は鍵が空になる。
+      key = TrackImporter.normalize(query)
+      found |= Sequel.like(:dedupe_key, "%#{escape_like(key)}%") unless key.empty?
+      return records.where(found)
     end
 
     # あだ名（cure-api の `/singers` の `nicknames`）に当たった歌手の名前（空白なし）。⚠ 当たらなければ nil（#669）。

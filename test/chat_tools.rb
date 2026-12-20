@@ -12,8 +12,9 @@ module Makoto
 
     def setup
       super
-      @tools = ChatTools.new(tracks: TrackRepository.new(track_db))
+      @tools = ChatTools.new(tracks: TrackRepository.new(track_db), impressions: Impressions.new('/nonexistent/impressions.yaml'))
       stub_singers
+      stub_themes([])
     end
 
     def girls_url
@@ -38,6 +39,41 @@ module Makoto
     def stub_singers(body = SINGERS.to_json)
       return stub_request(:get, singers_url).to_return(status: 200, body: body,
         headers: {'Content-Type' => 'application/json'})
+    end
+
+    SERIES = [
+      {key: 'dokidoki', title: 'ドキドキ！プリキュア'},
+      {key: 'fresh', title: 'フレッシュプリキュア！'},
+      {key: 'hugtto', title: 'HUGっと！プリキュア'},
+    ].freeze
+
+    THEMES = [
+      {series: 'dokidoki', role: 'ED', period: '第27話 - 第49話', title: 'ラブリンク', singer: '吉田仁美'},
+      {series: 'fresh', role: 'ED', period: '', title: 'H@ppy Together!!!', singer: '林桃子'},
+      {series: 'hugtto', role: '挿入歌', period: '第36話', title: 'H@ppy Together!!!', singer: '林桃子'},
+      {series: 'fresh', role: 'OP', period: '前期', title: 'レッツ！', singer: '茂家瑞季'},
+      {series: 'fresh', role: 'OP', period: '後期', title: 'レッツ！ 〜Hybrid ver.〜', singer: '茂家瑞季'},
+      {series: 'dokidoki', role: 'OP', period: '別の作品', title: 'レッツ！ (Ver.Max Heart)', singer: '茂家瑞季'},
+      {series: 'hugtto', role: '挿入歌', period: '第39話', title: 'ハロウィン!（インストゥルメンタル）', singer: '北川理恵'},
+    ].freeze
+
+    def cure_list(path)
+      return "#{config['/cure_api/url']}/#{path}"
+    end
+
+    def stub_themes(themes = THEMES)
+      stub_request(:get, cure_list('series')).to_return(status: 200, body: SERIES.to_json,
+        headers: {'Content-Type' => 'application/json'})
+      return stub_request(:get, cure_list('themes')).to_return(status: 200, body: themes.to_json,
+        headers: {'Content-Type' => 'application/json'})
+    end
+
+    # 曲名 => `search_songs` が添えた役割（無ければ nil）。
+    def themes_for(name)
+      track_db[:track].where(id: 3000).delete
+      add_track(3000, name, '歌手', '2020-01-01')
+      found = rows(@tools.call('search_songs', {'query' => name})).find {|row| row['title'] == name}
+      return found['themes']
     end
 
     def add_track(id, name, artist, released)
@@ -68,6 +104,15 @@ module Makoto
       assert_equal(['しまうまグルグル'], titles)
     end
 
+    # 🔴 **濁点が別の文字に分かれた曲名・空白や全角の違う曲名にも当たる**（#757）。
+    def test_search_songs_matches_normalized_titles
+      add_track(2001, 'HUGっと! 未来☆ドリーマー'.unicode_normalize(:nfd), '宮本 佳那子', '2018-08-08')
+
+      ['ドリーマー', 'ＨＵＧっと！未来☆ドリーマー'].each do |query|
+        assert_equal(['宮本 佳那子'], rows(@tools.call('search_songs', {'query' => query})).map {|row| row['artist']}, query)
+      end
+    end
+
     # 🔴 **あだ名は本名に読み替えて、名義で引く**（#669・名義の空白の有無は問わない）。
     def test_search_songs_reads_a_nickname_as_the_singer
       stub_singers
@@ -93,6 +138,105 @@ module Makoto
       stub_request(:get, singers_url).to_return(status: 503)
 
       assert_false(@tools.call('search_songs', {'query' => 'しまうま'}).error?)
+    end
+
+    # 🔴 **役割のある曲にだけ `themes` を添える**（#757）。⚠ 空の話数は渡さない。複数あれば全部並べる。
+    def test_search_songs_adds_the_roles_of_a_song
+      stub_themes
+
+      assert_equal(
+        [{'series' => 'ドキドキ！プリキュア', 'role' => 'ED', 'period' => '第27話 - 第49話', 'singer' => '吉田仁美'}],
+        themes_for('ラブリンク'),
+      )
+      assert_equal([['フレッシュプリキュア！', 'ED', nil], ['HUGっと！プリキュア', '挿入歌', '第36話']],
+        themes_for('H@ppy Together!!!').map {|theme| theme.values_at('series', 'role', 'period')})
+      assert_nil(themes_for('左胸Jewel'))
+    end
+
+    # 🔴 **版まで同じものを先に見て、無ければ版の但し書きを落として当てる**（前期と後期を取り違えない）。
+    def test_search_songs_matches_the_version_first
+      stub_themes
+
+      {
+        'レッツ!' => '前期',
+        'レッツ!(TVサイズ)' => '前期',
+        'レッツ!~Hybrid ver.~' => '後期',
+        'レッツ!~Hybrid ver.~ (『フレッシュ』より)' => '後期',
+        'レッツ!(Ver.Max Heart)(映画サイズ)' => '別の作品',
+      }.each do |name, period|
+        assert_equal([period], themes_for(name)&.map {|theme| theme['period']}, name)
+      end
+    end
+
+    # 🔴 **同じ題の別の曲には、役割を付けない**（宮本佳那子さんの「ここにいるよ」）。⚠ 元の曲には付ける。
+    def test_search_songs_tells_namesakes_apart
+      stub_themes([{series: 'dokidoki', role: '挿入歌', period: '第8話', title: 'ここにいるよ', singer: '別の歌手'}])
+      index = @tools.send(:themes_index)
+
+      assert_empty(@tools.send(:themes_of, {name: 'ここにいるよ', artist_name: '宮本 佳那子'}, index))
+      assert_equal(1, @tools.send(:themes_of, {name: 'ここにいるよ', artist_name: '別の歌手'}, index).size)
+    end
+
+    # 🔴 **形の崩れた行だけを飛ばし、残りの役割は付ける**。⚠ Sentry へ送るのは 1 回だけ。
+    def test_search_songs_skips_broken_theme_rows
+      reported = []
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error.message)}
+      stub_themes(THEMES + [{series: 'dokidoki', role: 'ED', title: 1}])
+
+      2.times {assert_not_nil(themes_for('ラブリンク'))}
+      assert_equal(['themes: 1 broken rows'], reported)
+    end
+
+    # ⚠ 劇中で歌の無い演奏だけが流れた曲は、役割にそう書く。
+    def test_search_songs_marks_an_instrumental_role
+      stub_themes
+
+      assert_equal(['挿入歌（インストゥルメンタル）'], themes_for('ハロウィン!').map {|theme| theme['role']})
+    end
+
+    # ⚠ `/themes` が引けなくても、道具は止めない（役割を付けずに返す）。
+    def test_search_songs_survives_without_themes
+      reported = []
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error)}
+      stub_request(:get, cure_list('themes')).to_return(status: 503)
+      result = @tools.call('search_songs', {'query' => 'しまうま'})
+
+      assert_false(result.error?)
+      assert_equal([nil], rows(result).map {|row| row['themes']})
+      assert_equal(1, reported.size)
+    end
+
+    # 🔴 **cure-api が落ちているとき、一覧の数だけ続けて待たない**（#680 の B1）。
+    def test_search_songs_does_not_wait_again_for_themes
+      stub_request(:get, singers_url).to_return(status: 503)
+      themes = stub_themes
+      @tools.call('search_songs', {'query' => 'しまうま'})
+
+      assert_not_requested(themes)
+    end
+
+    # 🔴 **期限の切れた一覧を持っているときも同じ**（PR #773 の Codex の P2）。⚠ 古い一覧で役割は付ける。
+    def test_search_songs_uses_expired_themes_while_backing_off
+      themes = stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
+      @tools.instance_variable_get(:@lists).each_value {|state| state[:at] = Time.at(0)}
+      stub_request(:get, singers_url).to_return(status: 503)
+
+      assert_not_nil(themes_for('ラブリンク'))
+      assert_requested(themes, times: 1)
+    end
+
+    # ⚠ `/themes` の取り直しに落ちたら、`/series` は取り直しに行かない。
+    def test_search_songs_stops_at_the_first_failing_list
+      stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
+      @tools.instance_variable_get(:@lists).each_value {|state| state[:at] = Time.at(0)}
+      stub_request(:get, cure_list('themes')).to_return(status: 503)
+
+      assert_not_nil(themes_for('ラブリンク'))
+      assert_requested(:get, cure_list('series'), times: 1)
     end
 
     # read_news の見出し（`ChatNews` の代わり）。
@@ -169,7 +313,6 @@ module Makoto
       tools.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
       errors = [
         Ginseng::GatewayError.rejected_host("Rejected host 'evil.example'"),
-        Ginseng::GatewayError.rejected_host("Rejected host 'gone.example' (unresolvable)", :unresolvable_host),
         Ginseng::PinningError.new('pinning'),
       ]
       errors.each do |error|
@@ -178,7 +321,24 @@ module Makoto
         assert_true(tools.call('read_news', {'query' => '感謝祭'}).error?)
       end
 
-      assert_equal([Ginseng::GatewayError, Ginseng::GatewayError, Ginseng::PinningError], reported)
+      assert_equal([Ginseng::GatewayError, Ginseng::PinningError], reported)
+    end
+
+    # 🔴 **拒否のうち、ドメインが引けない・公開のサイトが http へ落としただけのものは送らない**（外のサイトの都合・#764）。
+    def test_a_rejection_on_the_site_side_is_not_reported
+      config['/chat/news/enabled'] = true
+      article = FakeArticle.new
+      tools = ChatTools.new(tracks: TrackRepository.new(track_db), news: FakeNews.new, article:)
+      reported = []
+      tools.define_singleton_method(:report_error) {|error, **| reported.push(error.class)}
+      [:unresolvable_host, ChatArticle::INSECURE_SCHEME].each do |rejection|
+        error = Ginseng::GatewayError.rejected_host("Rejected host 'news.example'", rejection)
+        article.define_singleton_method(:read) {|_url| raise error}
+
+        assert_true(tools.call('read_news', {'query' => '感謝祭'}).error?)
+      end
+
+      assert_equal([], reported)
     end
 
     def test_read_news_is_an_error_when_news_is_disabled
@@ -306,6 +466,21 @@ module Makoto
       row = rows(@tools.call('lookup_precure', {'query' => 'スカイ'})).first
 
       ['catchphrase', 'color', 'motif'].each {|key| assert_false(row.key?(key))}
+    end
+
+    # 🔴 **真琴の感想を添える**（#762）。⚠ 別の姿で引いても同じ人のものを添え、原稿に無い人には付けない。
+    def test_lookup_precure_passes_impressions
+      stub_girls((GIRLS + TWO_FORMS).to_json)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, 'impressions.yaml')
+        File.write(path, {'cure_bloom' => {'text' => '感想', 'if_asked' => ['事実'], 'note' => '決まり', 'basis' => '控え'}}.to_yaml)
+        tools = ChatTools.new(impressions: Impressions.new(path))
+        bright = rows(tools.call('lookup_precure', {'query' => 'ブライト'})).first
+
+        assert_equal(['感想', ['事実'], '決まり'], bright.values_at('impression', 'if_asked', 'note'))
+        assert_false(bright.key?('basis'))
+        assert_false(rows(tools.call('lookup_precure', {'query' => 'スカイ'})).first.key?('impression'))
+      end
     end
 
     # ⚠ 姿が 1 つの人には `forms` を付けない。⚠ 変身前の名前か声優が空の行はまとめない（取り違えない）。

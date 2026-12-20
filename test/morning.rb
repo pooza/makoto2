@@ -277,7 +277,7 @@ module Makoto
     end
 
     # ⚠⚠ **状態を持たない。**⚠ **落ちて戻ってきても、下見をやり直しても同じ日は
-    # 同じ原稿**（→ docs/CLAUDE.md「進行位置は状態ではなく計算で出す」）。
+    # 同じ原稿**（→ docs/health.md「進行位置は状態ではなく計算で出す」）。
     def test_the_same_day_gives_the_same_message
       add('日替わりの原稿')
 

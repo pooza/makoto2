@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # リリース手順
 
-⚠ **この手順の正本はこのファイル**（#536 で `docs/CLAUDE.md`「通常リリース手順」から移した）。**「なぜそうするか」と踏んだ記録は `docs/CLAUDE.md` の同名の節と各リリースの節に残してある。**ブランチ戦略・バージョニング・マイルストーンの運用は手順ではなく文脈なので docs のまま。
+⚠ **この手順の正本はこのファイル**（#536 で `docs/release.md`「通常リリース手順」から移した）。**「なぜそうするか」と踏んだ記録は `docs/release.md` の同名の節と、各リリースの節（`docs/archive/releases-*.md`）に残してある。**ブランチ戦略・バージョニング・マイルストーンの運用は手順ではなく文脈なので docs のまま。
 🔴 **外向きの操作（マージ・タグ・Release・本番デプロイ）を含む。**各段はユーザーの指示を確かめてから進める。
 🔴 **通したかはリリース PR のチェック（[`release.md`](../../../.github/PULL_REQUEST_TEMPLATE/release.md)）に残す**（#197）。⚠ チェックを付けるのは、このリリースの差分に対して実施したものだけ。
 
@@ -40,7 +40,7 @@ disable-model-invocation: true
    - 🔴 **実況の時間と、`bydo` の日常の枠（`gate.sh bydo 50` で見る）に重ねない**。実況の窓は `bin/makoto song slot` の「実況の窓:」が正本（日曜 08:30〜・毎晩 20:00〜・水木 19:30〜・土 20:30〜 — 弱い窓も混む時間帯なので避ける・#466）
    - ⚠ **約 49 分**（scale 10）。終わりを待つ見張りは `"post":"live-close","slot"` で待つ（`"post":"live-close"` だけだと起動時の登録ログに当たる）
    - ⚠ 集計が緑でも、**ユーザーが目視する時間をとる**（読んで自然かは機械では見られない）
-   - 記録は `docs/CLAUDE.md` の「N 回目の当日通しリハーサル」の節に（集計の出力・POST の実時間・撤収の確認）
+   - 記録は `docs/archive/rehearsals.md` の先頭に「N 回目の当日通しリハーサル」の節で（集計の出力・POST の実時間・撤収の確認）
 5. **バージョンバンプ**を確かめる（`config/application.yaml` の `version`。着手時に済んでいるはず）
 6. **リリース PR**（`develop` → `main`）:
 
@@ -79,6 +79,6 @@ disable-model-invocation: true
     ```
 
     ⚠ マイルストーン API の `closed_issues` はリリース PR を含む。記録は Issue だけで数える
-11. **リリース後の更新**: ① `docs/CLAUDE.md`（箱の表の行を「リリース済み」に・`### ✅ vX.Y.Z をリリースし、本番へ入れた` の節）② 公開ドキュメント（README）③ chubo2 の `docs/infra-history.md`（main へ直接）④ メモリの経過ログ ⑤ 節目の版（本番で新しい種類の投稿が始まる・ライブの前の最後の版など）なら `docs/CLAUDE.md`「沿革」に 1 行（日付は JST・#527）
+11. **リリース後の更新**: ① 箱の表の行を「リリース済み」にして `docs/CLAUDE.md` から `docs/archive/milestones-1.md` へ移す・`docs/archive/releases-1.md` の先頭に `## ✅ vX.Y.Z をリリースし、本番へ入れた` の節② 公開ドキュメント（README）③ chubo2 の `docs/infra-history.md`（main へ直接）④ メモリの経過ログ ⑤ 節目の版（本番で新しい種類の投稿が始まる・ライブの前の最後の版など）なら `docs/CLAUDE.md`「沿革」に 1 行（日付は JST・#527）
 
-⚠ 送った黄・緑の受け皿（`0.x.1` / `0.x.2` の箱）の決まりは `docs/CLAUDE.md`「バージョニング」。
+⚠ 送った黄・緑の受け皿（`0.x.1` / `0.x.2` の箱）の決まりは `docs/CLAUDE.md`「バージョニング」。⚠ 記録を足して 60KB を超えそうなら、次のファイルへ割る（→ [doc-maintenance](../doc-maintenance/SKILL.md)）

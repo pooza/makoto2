@@ -69,7 +69,7 @@ module Makoto
     # なく壊れている。**
     #
     # ⚠ **例外にはしない。**⚠⚠ **1 枠の異常で残りの 8 時間を落とさない**
-    # （→ docs/CLAUDE.md「投稿の欠落は詰めない」）。
+    # （→ docs/health.md「投稿の欠落は詰めない」）。
     def report_silence(time, message)
       logger.warn(live: 'program', message: message, at: time.getutc.iso8601)
       return nil

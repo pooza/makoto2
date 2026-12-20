@@ -114,8 +114,12 @@ module Makoto
       stub_request(:get, 'https://news.example/r')
         .to_return(status: 302, headers: {'Location' => 'http://127.0.0.1/admin'})
 
-      assert_raise(Ginseng::GatewayError) {article.read('http://127.0.0.1/admin')}
-      assert_raise(Ginseng::GatewayError) {article.read('https://news.example/r')}
+      # 🔴 **http でも、内側への拒否の理由は変えない**（`INSECURE_SCHEME` にすると Sentry へ送られなくなる・#764）。
+      ['http://127.0.0.1/admin', 'https://news.example/r'].each do |url|
+        error = assert_raise(Ginseng::GatewayError) {article.read(url)}
+
+        assert_equal(:rejected_host, error.rejection)
+      end
       assert_not_requested(:get, 'http://127.0.0.1/admin')
     end
 
@@ -125,8 +129,18 @@ module Makoto
         .to_return(status: 301, headers: {'Location' => 'http://news.example/a'})
       plain = stub_request(:get, 'http://news.example/a').to_return(html_response)
 
-      assert_raise(Ginseng::GatewayError) {article.read('https://news.example/r')}
+      error = assert_raise(Ginseng::GatewayError) {article.read('https://news.example/r')}
+
+      assert_equal(ChatArticle::INSECURE_SCHEME, error.rejection)
       assert_not_requested(plain)
+    end
+
+    # ⚠ **ドメインが引けないときの理由は、包んでも残る**（#764）。
+    def test_read_keeps_the_reason_of_an_unresolvable_host
+      validator = ->(host) {Ginseng::PublicHost.resolved_address(host, resolver: ->(_name) {[]})}
+      error = assert_raise(Ginseng::GatewayError) {ChatArticle.new(validator:).read('https://gone.example/a')}
+
+      assert_true(error.unresolvable_host?)
     end
   end
 end

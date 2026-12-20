@@ -187,7 +187,7 @@ module Makoto
 
     # 🔴 **表の置き場は起動時に 1 回だけ設定から読む**（#561）。⚠⚠ **表を作るのは fail-open な `rescue` の内側**
     # （`SongSource#spoken?` / `#video_url`）なので、そこで設定を読むと、設定パスの typo が「表が読めない」に
-    # 飲まれて毎枠 warn するだけになる（→ docs/CLAUDE.md「fail-open な `rescue` の内側で設定値を読まない」）。
+    # 飲まれて毎枠 warn するだけになる（→ docs/repo-structure.md「fail-open な `rescue` の内側で設定値を読まない」）。
     # ⚠ **メモするのはパスだけ**で、表の中身は呼ぶたびに読み直す（#275）。
     def track_dir
       @track_dir ||= File.join(Environment.dir, config['/track/dir'])

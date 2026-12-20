@@ -21,6 +21,11 @@ module Makoto
       config['/anthropic/api_key'] = 'sk-ant-test'
       # ⚠ ニュースは別のテストで見る（→ test/chat_news.rb）。ここでは Mastodon を引かない。
       config['/chat/news/enabled'] = false
+      # ⚠ 曲の役割（#757）は test/chat_tools.rb で見る。
+      ['themes', 'series'].each do |path|
+        stub_request(:get, "#{config['/cure_api/url']}/#{path}")
+          .to_return(status: 200, body: '[]', headers: {'Content-Type' => 'application/json'})
+      end
       @model = ChatModel.new(ledger: Ledger.new('/nonexistent/ledger.md'), memory: fake_memory)
     end
 
