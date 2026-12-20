@@ -42,6 +42,8 @@ module Makoto
     # これより短い本文は「ほとんど読めなかった」とみなす（字・#654）。
     THIN_ARTICLE_LENGTH = 200
     THIN_ARTICLE_NOTE = '本文がほとんど読めなかった（画像だけのページなど）。同じ話題の別の見出しの記事を読んでもよい'.freeze
+    # 記事を拒否した理由のうち、外のサイトの都合でしかないもの（`GatewayError#rejection`・#764）。
+    SITE_REJECTIONS = [:unresolvable_host, ChatArticle::INSECURE_SCHEME].freeze
     # 名義の空白を落として当てる（曲データは「池田 彩 & 工藤真由」も「宮本佳那子」もある）。
     ARTIST_WITHOUT_SPACES = Sequel.function(:replace,
       Sequel.function(:replace, :artist_name, ' ', ''), '　', '')
@@ -203,13 +205,14 @@ module Makoto
     # 🔴 **記事が読めないのは外のサイトの都合**（403 / 404 / 時間切れ / HTML でない / 大きすぎる）なので Sentry へ
     # 送らない（ログだけ・#701）。こちらで直せないものを、訊かれるたびに 1 件ずつ積んでいた。
     # ⚠ 設定の誤り（`ConfigError`）や、こちらの不具合は今までどおり送る。
-    # 🔴 **SSRF の拒否（`rejected_host?` — 解決できない名前を含む）と pinning の失敗は送る**（#742）。配信の URL が
-    # 内側へ飛ばそうとした痕跡や、DNS・pinning の設定の誤りは、外のサイトの都合ではない。
+    # 🔴 **SSRF の拒否（`rejected_host?`）と pinning の失敗は送る**（#742）。配信の URL が内側へ飛ばそうとした痕跡や、
+    # pinning の設定の誤りは、外のサイトの都合ではない。⚠ **拒否のうち `SITE_REJECTIONS` だけは外のサイトの都合**（#764）。
     def unreadable_article?(name, error)
       return false unless name.to_s == 'read_news'
       return true if error.is_a?(Timeout::Error)
       return false unless error.is_a?(Ginseng::GatewayError)
-      return !error.rejected_host? && !error.is_a?(Ginseng::PinningError)
+      return false if error.is_a?(Ginseng::PinningError)
+      return !error.rejected_host? || SITE_REJECTIONS.include?(error.rejection)
     end
 
     def found(rows)
