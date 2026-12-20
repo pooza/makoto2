@@ -104,6 +104,15 @@ module Makoto
       assert_equal(['しまうまグルグル'], titles)
     end
 
+    # 🔴 **濁点が別の文字に分かれた曲名・空白や全角の違う曲名にも当たる**（#757）。
+    def test_search_songs_matches_normalized_titles
+      add_track(2001, 'HUGっと! 未来☆ドリーマー'.unicode_normalize(:nfd), '宮本 佳那子', '2018-08-08')
+
+      ['ドリーマー', 'ＨＵＧっと！未来☆ドリーマー'].each do |query|
+        assert_equal(['宮本 佳那子'], rows(@tools.call('search_songs', {'query' => query})).map {|row| row['artist']}, query)
+      end
+    end
+
     # 🔴 **あだ名は本名に読み替えて、名義で引く**（#669・名義の空白の有無は問わない）。
     def test_search_songs_reads_a_nickname_as_the_singer
       stub_singers

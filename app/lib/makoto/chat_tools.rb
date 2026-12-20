@@ -236,10 +236,13 @@ module Makoto
       end
       return records if query.empty?
       pattern = "%#{escape_like(query)}%"
-      return records.where(
-        Sequel.ilike(:name, pattern) | Sequel.ilike(:artist_name, pattern) |
-        Sequel.ilike(:collection_name, pattern),
-      )
+      found = Sequel.ilike(:name, pattern) | Sequel.ilike(:artist_name, pattern) |
+        Sequel.ilike(:collection_name, pattern)
+      # 🔴 **曲名は正規化した鍵でも引く**（#757）。供給元には濁点が別の文字に分かれた曲名があり、見た目が同じでも
+      # 当たらない（宮本佳那子さんの「HUGっと! 未来☆ドリーマー」を、無いものとして打ち消した）。⚠ 記号だけの語は鍵が空になる。
+      key = TrackImporter.normalize(query)
+      found |= Sequel.like(:dedupe_key, "%#{escape_like(key)}%") unless key.empty?
+      return records.where(found)
     end
 
     # あだ名（cure-api の `/singers` の `nicknames`）に当たった歌手の名前（空白なし）。⚠ 当たらなければ nil（#669）。
