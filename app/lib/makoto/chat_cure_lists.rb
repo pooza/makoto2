@@ -1,12 +1,13 @@
 module Makoto
-  # 道具が使う cure-api の一覧（`/girls` と `/singers`・→ `ChatTools`）。
+  # 道具が使う cure-api の一覧（`/girls`・`/singers`・`/themes`・`/series`・→ `ChatTools`）。
   # ⚠ `ChatTools` から切り出した（v1.2.0 のリリース前レビューで `Metrics/ClassLength` に当たった）。
   # ⚠ `@lists` / `http` / `config` / `logger` / `backing_off?` / `GIRLS_TTL` / `BackingOff` は
   # 取り込む側のもの。
   module ChatCureLists
     private
 
-    # cure-api の一覧（`girls` / `singers`）。⚠ どちらも変わるのは新番組・辞書の手入れのときだけなので、`GIRLS_TTL` 持つ。
+    # cure-api の一覧（`girls` / `singers` / `themes` / `series`）。
+    # ⚠ どれも変わるのは新番組・辞書の手入れのときだけなので、`GIRLS_TTL` 持つ。
     #
     # ⚠ **引けたときだけ覚える**（失敗を覚えると、不通が常駐の寿命ぶん続く → `CureApiService#singer_names`）。
     # ⚠ 引けなければ、前に引けた一覧があればそれを使う（🔴 **期限が切れた後の取り直しに落ちたときも** —

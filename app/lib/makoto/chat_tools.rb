@@ -5,7 +5,7 @@ module Makoto
   #
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
-  # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順） |
+  # | `search_songs` | makoto2 の曲データ（曲紹介の母集団と同じ） | 曲名・名義・収録盤・発売日（新しい順）・作品での役割（→ `ChatThemes`） |
   # | `lookup_precure` | cure-api の `/girls` | プリキュアの名前・変身前の名前・声優・好きなもの・名乗り・テーマカラー・モチーフ |
   # | `read_news` | サンクルミエール通信の記事（増子が配信した URL だけ・#654 → `ChatArticle`） | 記事の題・本文の始め |
   #
@@ -27,6 +27,7 @@ module Makoto
     include ChatLookup
     include ChatCureLists
     include ChatPrecure
+    include ChatThemes
 
     # cure-api を引かずにいるあいだの失敗（→ クラスの冒頭）。
     class BackingOff < StandardError; end
@@ -56,6 +57,8 @@ module Makoto
           曲名・歌手名・収録盤のどれかに含まれる語で絞れる。語を空にすると、いちばん新しい曲から返す。
           歌手のあだ名（くどまゆ など）は、歌手辞書にあれば本名に読み替えて引く。
           最近の曲やお勧めの曲を訊かれたとき、知らない曲名を確かめたいときに使う。
+          themes は、その曲がどの作品のオープニング（OP）・エンディング（ED）・挿入歌だったか（載っている曲だけ）。
+          period は使われた話数、singer は劇中で歌った人。artist と違えば、その行は別の人が歌った盤。
         TEXT
         input_schema: {
           type: 'object',
@@ -128,7 +131,7 @@ module Makoto
       @http = http
       @news = news
       @article = article
-      # cure-api の一覧（`/girls` と `/singers`）。⚠ 引けた時刻と、引けなかった時刻を一覧ごとに持つ。
+      # cure-api の一覧（`/girls`・`/singers`・`/themes`・`/series`）。⚠ 引けた時刻と、引けなかった時刻を一覧ごとに持つ。
       @lists = {}
     end
 
@@ -158,13 +161,16 @@ module Makoto
       records = narrow(tracks.dataset.where(kind: SONG_KINDS), query)
       rows = records.reverse(:release_date, :id).limit(SONG_LIMIT * 5).all
       rows = rows.uniq {|row| row[:dedupe_key]}.first(SONG_LIMIT)
+      index = themes_index
       return rows.map do |row|
-        {
+        song = {
           title: row[:name],
           artist: row[:artist_name],
           album: row[:collection_name],
           released: row[:release_date]&.to_s,
         }
+        themes = themes_of(row[:name], index)
+        themes.empty? ? song : song.merge(themes:)
       end
     end
 
