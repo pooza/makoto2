@@ -97,3 +97,4 @@ git grep -n -I -E 'b-shock\.local|b-shock\.co\.jp|192\.168\.|100\.[0-9]+\.[0-9]+
 ## 決めたこと（繰り返さない）
 
 - 2026-12-15（#767）: 目安は 1 ファイル 60KB・`docs/CLAUDE.md` は 600 行。済んだ版の記録は `docs/archive/` へ、生きている設計は話題ごとの docs へ分け、`docs/CLAUDE.md` には決まりと索引だけを残す（オーナー）
+- 2026-12-21（#799・#809）: 🔴 `docs/makoto-persona*.md` と `config/chat/persona.md` は、棚卸しを待たず最優先で扱う（オーナー — 読み切れない文書への追記はすべて無意味になる。脆弱性と同じ優先順位）。上限は 50KB で、`test/persona_docs.rb` が CI で落とす。文書に決まりを足したら、指示書への写し漏れを `chat try` で確かめる
