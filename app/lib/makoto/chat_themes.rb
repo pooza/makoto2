@@ -81,7 +81,8 @@ module Makoto
       titles = theme_list('series').to_h {|series| [series['key'], series['title']]}
       return index_themes(records, titles)
     rescue => e
-      logger.warn(chat: 'tool', list: 'themes', message: 'unavailable', error_class: e.class.name)
+      logger.warn(chat: 'tool', list: 'themes', message: 'unavailable',
+        error_class: e.class.name, reason: list_reason(e))
       report_error(e, chat: 'tool', list: 'themes') unless e.is_a?(self.class::BackingOff)
       return {exact: {}, base: {}}
     end

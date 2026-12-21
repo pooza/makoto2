@@ -1,8 +1,8 @@
 require 'net/http'
 
 module Makoto
-  # メンションを Mastodon の Streaming API（SSE）で受ける（#29）。⚠ **受けてログに出すまで** —
-  # 応答を作るのは #18。
+  # メンションを Mastodon の Streaming API（SSE）で受ける（#29）。⚠ **受けて渡すまで** —
+  # 応答を作るのは `ChatResponder`（#18）。
   #
   # ## 🔴 WebSocket ではなく SSE（2026-11-07・オーナー判断）
   #
