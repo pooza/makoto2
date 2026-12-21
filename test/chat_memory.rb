@@ -144,6 +144,29 @@ module Makoto
       Heartbeat.define_singleton_method(:clear_chat_memory_unavailable, original)
     end
 
+    # 🔴 **応答しない相手を、実際の時間で締め切る**（#803）。⚠ `Net::HTTP` のやり直しぶんも含めて上限まで。
+    def test_a_silent_server_is_cut_by_the_wall_clock
+      WebMock.allow_net_connect!
+      server = TCPServer.new('127.0.0.1', 0)
+      http = HTTP.new
+      http.timeout = 1
+      http.retry_limit = 0
+      url = "http://127.0.0.1:#{server.addr[1]}/"
+      service = Object.new
+      service.define_singleton_method(:own_statuses) {|**_| http.get(url)}
+      memory = ChatMemory.new(service:, record: false)
+      memory.define_singleton_method(:lookup_timeout) {1}
+      memory.define_singleton_method(:report_error) {|error, **_| @reported = error.message}
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      assert_empty(memory.recent_posts(NOW))
+      assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1.6)
+      assert_equal('memory: deadline', memory.instance_variable_get(:@reported))
+    ensure
+      server&.close
+      WebMock.disable_net_connect!
+    end
+
     # ⚠ 外の口は短く待ち、リトライしない（#680 の B1）。
     def test_the_default_service_waits_briefly
       http = ChatMemory.new.send(:service).http

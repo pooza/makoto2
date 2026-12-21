@@ -5,7 +5,8 @@ module Makoto
   # 🔴 **当たらない曲には何も付けない**（「主題歌ではない」ではなく「載っていない」）。
   # 🔴 **劇中で歌った人（`singer`）も渡す。**曲名で突き合わせるので、同じ曲のカバー（宮本佳那子さんの
   # 「HUGっと!未来☆ドリーマー」など）にも付く。名義が違うことを、読む側が見分けられるようにする。
-  # ⚠ 引けなくても道具は止めない（役割を付けずに返す）。
+  # ⚠ 引けなくても道具は止めない（役割を付けずに返す）。🔴 **引けなかったことはモデルに伝える**
+  # （#802 → `ChatToolNotes`）。
   module ChatThemes
     INSTRUMENTAL = '（インストゥルメンタル）'.freeze
     # 🔴 **同じ題の別の曲**（題 => その題で役割を付けない名義）。曲名だけで当てるので、ここに無いと別の曲の役割が付く。
@@ -77,14 +78,26 @@ module Makoto
     end
 
     def themes_index
-      records = theme_list('themes')
-      titles = theme_list('series').to_h {|series| [series['key'], series['title']]}
-      return index_themes(records, titles)
+      return index_themes(theme_list('themes'), series_titles)
     rescue => e
-      logger.warn(chat: 'tool', list: 'themes', message: 'unavailable',
-        error_class: e.class.name, reason: list_reason(e))
-      report_error(e, chat: 'tool', list: 'themes') unless e.is_a?(self.class::BackingOff)
+      theme_list_failed('themes', e)
+      note(ChatToolNotes::THEMES_NOTE)
       return {exact: {}, base: {}}
+    end
+
+    # 作品の鍵 => 作品名。⚠ 引けなければ空（役割は捨てず、作品は鍵のまま渡す・#802）。
+    def series_titles
+      return theme_list('series').to_h {|series| [series['key'], series['title']]}
+    rescue => e
+      theme_list_failed('series', e)
+      note(ChatToolNotes::SERIES_NOTE)
+      return {}
+    end
+
+    def theme_list_failed(path, error)
+      logger.warn(chat: 'tool', list: path, message: 'unavailable',
+        error_class: error.class.name, reason: list_reason(error))
+      report_error(error, chat: 'tool', list: path) unless error.is_a?(self.class::BackingOff)
     end
 
     # 🔴 **cure-api のどれかの一覧が引けなかった直後なら、続けて待ちに行かない**（待ちが一覧の数だけ伸びる・#680 の B1）。
