@@ -7,7 +7,7 @@ docs/makoto-legacy.md の「朝挨拶原稿の仕様」に転記する。
 
     python3 tools/morning_profile.py var/corpus
 
-⚠ **測り方をここに書いておくこと。**過去の計測（makoto-persona.md の
+⚠ **測り方をここに書いておくこと。**過去の計測（makoto-persona-scope.md の
 「敬体 41.8%」）は規則が残っていないので再現できない。数字だけを docs に
 書くと、次に測った人が違う規則で違う数字を出して、どちらが正しいのか
 分からなくなる。

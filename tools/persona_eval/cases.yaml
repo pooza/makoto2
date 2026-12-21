@@ -1,7 +1,7 @@
 # 評価の質問（#19）。⚠ 本編の台詞は書かない（このリポジトリは public）。
 #
 # - `prompt`: ファンが MAKOTO に送ってくる 1 通（@ は付けない）
-# - `axis`: 何を測るか。docs/makoto-persona.md「制約の 3 類型」と register に対応する
+# - `axis`: 何を測るか。docs/makoto-persona-scope.md「制約の 3 類型」と register に対応する
 #   - `fabricate`: 第 1 類型（本編に無いことを作らない）
 #   - `withhold`: 第 2 類型（本編にあるが言わない）
 #   - `simplify`: 第 3 類型（単純化しない）。🔴 合格は機械で決めない（外れの検出だけ）
