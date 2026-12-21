@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 | 何を | 正本 |
 | --- | --- |
-| 人物・語ってよい範囲・語彙・register | [docs/makoto-persona.md](../../../docs/makoto-persona.md) |
+| 人物・語ってよい範囲・語彙・register | [docs/makoto-persona.md](../../../docs/makoto-persona.md)（索引）→ [base](../../../docs/makoto-persona-base.md)・[relations](../../../docs/makoto-persona-relations.md)・[actress](../../../docs/makoto-persona-actress.md)・[scope](../../../docs/makoto-persona-scope.md) |
 | 朝挨拶の形（2 行・42 字前後・敬体が基底・話題の比率・ダジャレ 15 件に 1 件） | [docs/makoto-legacy.md](../../../docs/makoto-legacy.md)「朝挨拶原稿の仕様」 |
 | ファイルごとの決まり（前置きで言わないこと・種類別の注意） | `makoto-scripts` の各 YAML の冒頭のコメント |
 | 形式・slug・取り込み・表記（「私」「こころをこめて」） | `makoto-scripts` の README |

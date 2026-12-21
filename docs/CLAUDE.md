@@ -39,7 +39,7 @@
 **「キャラのぶれ」を無くすための絞り込み**であって、単なる工数削減ではない。この 4 つ以外は当面やらない。
 
 1. **曲紹介**
-2. **朝挨拶**（特定の日は、前もって用意した原稿で上書きできる）— ⚠⚠ **「朝の冠番組に出演していて、その最初の挨拶をしている」というテイ。**定型挨拶＋他愛もない日常話という構造は**宮本さんの『キッズ劇場!!』由来**で、⚠ **この由来はコードにもデータにも残っていない**（→ [makoto-persona.md](makoto-persona.md)）。✅ **2026-09-01 に実装した**（#17・`Makoto::Morning` / `MorningSource`。**日常の活動の 1 本目** → [posts.md](posts.md)「朝挨拶は定型挨拶 ＋ 日替わりの原稿」）
+2. **朝挨拶**（特定の日は、前もって用意した原稿で上書きできる）— ⚠⚠ **「朝の冠番組に出演していて、その最初の挨拶をしている」というテイ。**定型挨拶＋他愛もない日常話という構造は**宮本さんの『キッズ劇場!!』由来**で、⚠ **この由来はコードにもデータにも残っていない**（→ [makoto-persona-actress.md](makoto-persona-actress.md)）。✅ **2026-09-01 に実装した**（#17・`Makoto::Morning` / `MorningSource`。**日常の活動の 1 本目** → [posts.md](posts.md)「朝挨拶は定型挨拶 ＋ 日替わりの原稿」）
 3. **チャットボット**
 4. **11/4 バースデーライブ** → [birthday-live.md](birthday-live.md)
 
@@ -213,7 +213,6 @@ git push origin --delete <消したbase>                       # 一時ブラン
 | マイルストーン | 内容 | 重み |
 | --- | --- | --- |
 | `live-2027` | ⚠ **バージョンではない。**2027-11-04 のバースデーライブまでに決める・確かめるもの（2026-12-07 新設・オーナー）。`live-2026` と同じく日付で区切る箱。⚠ **2026-12-07 に #523 / #503 を受けた**（`size:M` ×2・**重み 0 → 6**・箱の無かった設計検討の整理。#523 ライブの本番中に話しかけられたとき・#503 原稿の差し替えだけで回す） | 6 |
-| `1.5.1` | **v1.5.0 のリリース前レビューで送った黄・緑**（2026-12-20 新設・オーナー）。#787 cure-api の一覧を待つ合計に上限・#788 表記の違いで役割が付かない曲・#789 文書を分けた後の取り残し（`size:S` ×3）。⚠ **2026-12-21 に #793 を追加**（ginseng-core と ginseng-fediverse を最新へ上げる・`size:S`・**重み 3 → 4**・オーナー） | 4 |
 | `1.6` | **`1.5` の次の箱**（2026-12-15 新設・重みの目安で区切る・オーナー）。⚠ **2026-12-15 に #768 を追加**（会話から生まれた細かい設定を自動で拾い、ペルソナ・台帳に足すか却下するかをオーナーが判断する・餅つきの会話から・`size:M`・**重み 0 → 3**・オーナー）。⚠ **2026-12-20 に #565 を `1.5` から受けた**（2027-01 の曲データの収集で確かめて閉じる・**重み 3 → 6**・オーナー）。⚠ **2026-12-20 に #779〜#784 を追加**（自分から話しかける機能の実装・設計は #739・**重み 6 → 22**・オーナー）。⚠ **2026-12-21 に #802・#803 を追加**（v1.5.1 のリリース前レビューの黄・緑・`size:S` ×2・**重み 22 → 24**・オーナー） | 24 |
 
 🗄 **閉じた箱の行は [archive/milestones-0.1-0.5.md](archive/milestones-0.1-0.5.md)・[archive/milestones-0.5.1-0.9.md](archive/milestones-0.5.1-0.9.md)・[archive/milestones-1.md](archive/milestones-1.md)、箱を割った・`0.7` と `0.8` の名前を入れ替えた経緯は [archive/milestones-history.md](archive/milestones-history.md)**（2026-12-15・#767）。🔴 **2026-09-23 より前の記録の `0.7` / `0.8` は逆の箱を指す**（→ 同じファイル）。⚠ **同期の `milestones.sh` は、この表とアーカイブの表の両方を読む**
@@ -350,7 +349,8 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 
 ## docs 一覧
 
-- [makoto-persona.md](makoto-persona.md) — **剣崎真琴の人物設定と、MAKOTO が語ってよい範囲。**#18 / #19 が直接使う
+- [makoto-persona.md](makoto-persona.md) — **剣崎真琴の人物設定と、MAKOTO が語ってよい範囲の索引**（見出しの一覧つき・2026-12-21 に 5 本へ分けた・#799）。#18 / #19 が直接使う
+  - [makoto-persona-base.md](makoto-persona-base.md) 基層 ／ [makoto-persona-relations.md](makoto-persona-relations.md) 人物相関 ／ [makoto-persona-actress.md](makoto-persona-actress.md) 声優との重なり方 ／ [makoto-persona-scope.md](makoto-persona-scope.md) 語ってよい範囲 ／ [makoto-persona-reviews.md](makoto-persona-reviews.md) オーナーの判定
 - [makoto-legacy.md](makoto-legacy.md) — 旧実装の経緯・停止の理由・引き継ぐ資産（台詞コーパス）・既知ドリフト
 - [birthday-live.md](birthday-live.md) — 11/4 バースデーライブの要件と 2024 年の台本・ライブの並び（整列・MC・カバー）
 - [track-corpus.md](track-corpus.md) — 曲データの自動収集（iTunes Search API）、データ層への取り込み（#9）、⚠ **重複判定の鍵**（正規化した曲名のみ。duration は使えない）
