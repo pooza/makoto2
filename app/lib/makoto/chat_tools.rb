@@ -29,6 +29,7 @@ module Makoto
     include ChatCureLists
     include ChatPrecure
     include ChatThemes
+    include ChatToolNotes
 
     # cure-api を引かずにいるあいだの失敗と、待ちが足りずに切れた一覧（→ クラスの冒頭・`ChatCureLists`）。
     class BackingOff < StandardError; end
@@ -57,6 +58,8 @@ module Makoto
           最近の曲やお勧めの曲を訊かれたとき、知らない曲名を確かめたいときに使う。
           themes は、その曲がどの作品のオープニング（OP）・エンディング（ED）・挿入歌だったか（載っている曲だけ）。
           period は使われた話数、singer は劇中で歌った人。artist と違えば、その行は別の人が歌った盤。
+          ふだんは曲の並びだけを返す。調べきれなかったことがあれば {songs, notes} の形で返し、notes にそれを書く。
+          notes は話すときに守ることで、引けなかった事情や notes があることは口にしない。
         TEXT
         input_schema: {
           type: 'object',
@@ -143,7 +146,7 @@ module Makoto
       query = input.is_a?(Hash) ? (input['query'] || input[:query]).to_s : ''
       query = query.gsub(/\A[[:space:]]+|[[:space:]]+\z/, '')
       case name.to_s
-      when 'search_songs' then return found(search_songs(query))
+      when 'search_songs' then return found(*songs_with_notes(query))
       when 'lookup_precure' then return found(lookup_precure(query))
       when 'read_news' then return found(read_news(query))
       else return failed("unknown tool: #{name}")
@@ -219,8 +222,8 @@ module Makoto
       return !error.rejected_host? || SITE_REJECTIONS.include?(error.rejection)
     end
 
-    def found(rows)
-      return Result.new(content: JSON.generate(rows), count: rows.size, error: nil)
+    def found(rows, count = rows.size)
+      return Result.new(content: JSON.generate(rows), count:, error: nil)
     end
 
     def failed(message)
@@ -257,6 +260,9 @@ module Makoto
     rescue => e
       logger.warn(chat: 'tool', tool: 'search_songs', message: 'nicknames unavailable',
         error_class: e.class.name, reason: list_reason(e))
+      # ⚠ この後の一覧は引きに行かないので、ここで送らないと cure-api の不調がどこからも届かない（v1.5.3 のリリース前レビュー）。
+      report_error(e, chat: 'tool', list: 'singers') unless e.is_a?(BackingOff)
+      note(NICKNAME_NOTE)
       return nil
     end
 

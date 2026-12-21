@@ -30,6 +30,7 @@ module Makoto
     WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'].freeze
     # ⚠ 1 本の上限（字）。曲紹介はリンクを除けば 150 字ほど。
     POST_MAX_LENGTH = 200
+    DEADLINE_MESSAGE = 'memory: deadline'.freeze
     # 渡す公開範囲（フォロワー限定・DM は渡さない — 会話の相手が見られない投稿を話さない）。
     VISIBILITIES = ['public', 'unlisted'].freeze
 
@@ -98,7 +99,7 @@ module Makoto
     def statuses(now)
       return @posts if @posts && @fetched_at && (now - @fetched_at) < refresh_seconds
       return @posts || [] if backing_off?(@failed_at, now)
-      @posts = service.own_statuses(limit: [setting('max_posts').to_i * 2, 40].min)
+      @posts = fetch_statuses
       @fetched_at = now
       @failed_at = nil
       available
@@ -106,9 +107,26 @@ module Makoto
     rescue => e
       # 🔴 **何で落ちても返事は止めない**（1.1 のリリース前レビュー）— 400 / 404 は `GatewayError` ではなく、
       # 受けを絞ると返事ごと落ちていた。前に引けたものがあればそれを使う。
-      logger.warn(chat: 'memory', message: 'own statuses unavailable', error_class: e.class.name)
+      logger.warn(chat: 'memory', message: 'own statuses unavailable', error_class: e.class.name,
+        reason: reason(e))
       unavailable(e, now)
       return @posts || []
+    end
+
+    # 🔴 **実際の時間で締め切る**（#803）。`http.timeout` は 1 回の待ちごとで、応答しない相手への GET は `Net::HTTP` が
+    # 自分で 1 回やり直すので、上限の 2 倍（10.1 秒・2026-12-21 実測）待っていた。
+    # ⚠ 例外のクラスは渡さず、外で包む（→ `ChatArticle#fetch`）。
+    def fetch_statuses
+      limit = [setting('max_posts').to_i * 2, 40].min
+      return Timeout.timeout(lookup_timeout) {service.own_statuses(limit:)}
+    rescue Timeout::Error
+      raise Ginseng::GatewayError, DEADLINE_MESSAGE
+    end
+
+    # ログに残す理由。⚠ こちらで文を決めた締め切りだけ（ほかの例外の文には何が入るか分からない）。締め切りで切ると
+    # ginseng の側のエラー行が出ないので、ここに残さないと無応答だったことが分からない（v1.5.3 のリリース前レビュー）。
+    def reason(error)
+      return error.message == DEADLINE_MESSAGE ? error.message : nil
     end
 
     # ⚠ 痕跡を書けなくても返事は止めない。🔴 **引けた回の後始末で落ちても「引けない」にしない**（引けた投稿は使う・#701 の緑）
