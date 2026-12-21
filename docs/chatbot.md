@@ -92,6 +92,7 @@
   - ⚠ 往復の上限は `/chat/tools/max_rounds`（2）がそのまま効く。🔴 **ニュースを切る（`/chat/news/enabled: false`）と `read_news` を道具として渡さない**（`ChatTools.definitions`・呼ばれるたびに設定エラーが Sentry に積まれていた・v1.2.0 のリリース前レビュー）
   - 🔴 **見出し（記憶）と `read_news`（道具）は同じ `ChatNews` を見る**（`ChatModel#news`。別々に持つと、見出しは見えているのに道具の側が引けず「見当たらない」と答えうる・同じレビュー）
 - 🔴 **外の口（cure-api・自分の投稿・ニュース・記事）は短く待ち、リトライしない**（#680 の B1・`Makoto::ChatLookup`）。`/chat/lookup/timeout`（5 秒）・再送 0 回。⚠ 引けなかったら `/chat/lookup/backoff`（1 分）引きに行かない（その間は前に引けたものを使い、Sentry へは送らない）。🔴 **期間の設定（`backoff` / `refresh`）は `Config::DURATION_KEYS` に入れる**（v1.2.0 のリリース前レビュー・#612 と同じ型の 2 回目）
+  - 🔴 **道具 1 回で cure-api の一覧を待つ合計も `/chat/lookup/timeout` まで**（#787・2026-12-21）。`search_songs` は `/singers` → `/themes` → `/series` を順に引くので、1 つずつの上限だけだと最大で約 15 秒待っていた。使い切ったら残りは引かず、役割なしで曲だけ返す（失敗の印は付けず、次の道具で引く）
   - ⚠ cure-api の一覧（`/girls` / `/singers` / `/themes` / `/series`）は 24 時間覚える。🔴 **期限が切れた後の取り直しに落ちても、前に引けた一覧を使う**（同じレビュー）
   - 🔴 **`lookup_precure` は cure-api の `title` を渡さない — 作品名ではなく称号**（「光の使者」など・101 人中 25 人に値がある）。v1.2.0 のリリース前レビューの赤（#680 の緑で作品名のつもりで足していた）。作品名は #675（cure-api#400）の後
 - 🔴 **他の作品のプリキュアへの感想を添える**（#762・2026-12-20・`Makoto::Impressions`）。正本は makoto-scripts の `chat/impressions.yaml`（private・オーナーのレビュー済み）で、`lookup_precure` の行に `impression`（感想）・`if_asked`（詳しく訊かれたときだけ話してよい事実）・`note`（話すときの決まり）を足す。⚠ 本文をこのリポジトリに写さない

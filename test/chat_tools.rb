@@ -239,6 +239,43 @@ module Makoto
       assert_requested(:get, cure_list('series'), times: 1)
     end
 
+    # 遅いが成功する cure-api（秒は一覧ごと）。
+    def stub_slow_lists(seconds)
+      {'singers' => SINGERS, 'themes' => THEMES, 'series' => SERIES}.each do |path, body|
+        stub_request(:get, cure_list(path)).to_return do
+          sleep(seconds.fetch(path, 0))
+          {status: 200, body: body.to_json, headers: {'Content-Type' => 'application/json'}}
+        end
+      end
+    end
+
+    # 🔴 **遅いが成功する一覧を順に待っても、合計は上限まで**（#787）。⚠ 上限に届いても曲は返る。
+    def test_search_songs_waits_for_the_lists_within_one_budget
+      @tools.define_singleton_method(:list_budget) {0.3}
+      @tools.define_singleton_method(:report_error) {|error, **_| error}
+      stub_slow_lists('singers' => 0.2, 'themes' => 5, 'series' => 5)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = @tools.call('search_songs', {'query' => 'しまうま'})
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      assert_false(result.error?)
+      assert_equal([nil], rows(result).map {|row| row['themes']})
+      assert_operator(elapsed, :<, 2)
+      assert_not_requested(:get, cure_list('series'))
+    end
+
+    # ⚠ 待ちを使い切って引かなかった一覧は、次の道具で引く（失敗の印を付けない）。
+    def test_a_spent_budget_does_not_back_off
+      @tools.define_singleton_method(:remaining_budget) {0}
+      @tools.call('search_songs', {'query' => 'しまうま'})
+
+      assert_not_requested(:get, singers_url)
+      @tools.singleton_class.send(:remove_method, :remaining_budget)
+      stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
+    end
+
     # read_news の見出し（`ChatNews` の代わり）。
     class FakeNews
       def find(query)

@@ -16,6 +16,18 @@ module Makoto
 
     private
 
+    # `search_songs` が返す 1 行。⚠ 役割の無い曲には `themes` のキーごと付けない。
+    def song_row(track, index)
+      song = {
+        title: track[:name],
+        artist: track[:artist_name],
+        album: track[:collection_name],
+        released: track[:release_date]&.to_s,
+      }
+      themes = themes_of(track, index)
+      return themes.empty? ? song : song.merge(themes:)
+    end
+
     # 曲 => 添える役割の並び。⚠ 無ければ空配列。
     def themes_of(track, index)
       keys = theme_keys(track[:name])
