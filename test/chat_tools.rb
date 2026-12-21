@@ -168,6 +168,26 @@ module Makoto
       end
     end
 
+    # 🔴 **供給元と表記が違うだけの曲にも付ける**（#788）。⚠ 括弧の後ろに続く但し書きと、別の文字の菱形。
+    def test_search_songs_matches_other_notations
+      stub_themes(THEMES + [
+        {series: 'hugtto', role: 'OP', period: '前半', title: 'Dokkin♢ソング！', singer: '北川理恵'},
+        {series: 'hugtto', role: 'OP', period: '後半', title: 'Dokkin♢ソング！Part2', singer: '北川理恵'},
+      ])
+
+      {
+        'レッツ!(TVサイズ)Type.Ⅰ' => '前期',
+        'レッツ!(TVサイズ) Type.IV' => '前期',
+        'レッツ! for the Movie(映画size)' => '前期',
+        'レッツ!~Hybrid ver.~ for the Movie' => '後期',
+        'Dokkin◇ソング!' => '前半',
+        'Dokkin◇ソング! Part2(TVサイズ)' => '後半',
+      }.each do |name, period|
+        assert_equal([period], themes_for(name)&.map {|theme| theme['period']}, name)
+      end
+      assert_nil(themes_for('レッツ!Prototype.I'))
+    end
+
     # 🔴 **同じ題の別の曲には、役割を付けない**（宮本佳那子さんの「ここにいるよ」）。⚠ 元の曲には付ける。
     def test_search_songs_tells_namesakes_apart
       stub_themes([{series: 'dokidoki', role: '挿入歌', period: '第8話', title: 'ここにいるよ', singer: '別の歌手'}])
