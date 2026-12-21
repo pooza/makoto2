@@ -188,6 +188,25 @@ module Makoto
       assert_nil(themes_for('レッツ!Prototype.I'))
     end
 
+    # 🔴 **盤によって表記が違う主題歌にも付ける**（#788）。⚠ 「夢見る」の付く別の曲には付けない。
+    def test_search_songs_matches_known_spellings
+      stub_themes([
+        {series: 'fresh', role: 'ED', period: 'A', title: 'ガンバランスdeダンス〜夢みる奇跡たち〜', singer: '宮本佳那子'},
+        {series: 'fresh', role: 'ED', period: 'B', title: 'ワンダー☆ウィンター☆ヤッター！！', singer: '五條真由美'},
+        {series: 'fresh', role: 'ED', period: 'C', title: 'ムリムリ？！ ありあり！！ INじゃぁな〜い？！', singer: '五條真由美'},
+      ])
+
+      {
+        'ガンバランス de ダンス～夢みる奇跡たち～' => 'A',
+        'ガンバランスdeダンス~夢見る奇跡たち~ (『Yes!プリキュア5』より)' => 'A',
+        'ワンダー☆ウインター☆ヤッター!!' => 'B',
+        'ムリムリ!? ありあり!! INじゃあな~い?! (TV size)' => 'C',
+      }.each do |name, period|
+        assert_equal([period], themes_for(name)&.map {|theme| theme['period']}, name)
+      end
+      assert_nil(themes_for('夢見る奇跡'))
+    end
+
     # 🔴 **同じ題の別の曲には、役割を付けない**（宮本佳那子さんの「ここにいるよ」）。⚠ 元の曲には付ける。
     def test_search_songs_tells_namesakes_apart
       stub_themes([{series: 'dokidoki', role: '挿入歌', period: '第8話', title: 'ここにいるよ', singer: '別の歌手'}])
