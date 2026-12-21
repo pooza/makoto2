@@ -256,20 +256,27 @@ module Makoto
     def test_search_songs_tells_what_it_could_not_look_up
       stub_themes
 
-      assert_empty(notes(@tools.call('search_songs', {'query' => 'しまうま'})))
+      # 🔴 `rows` / `notes` はどちらの形も読むので、正常なときの形は生で見る。
+      assert_kind_of(Array, JSON.parse(@tools.call('search_songs', {'query' => 'しまうま'}).content))
       @tools.instance_variable_get(:@lists).clear
       stub_request(:get, cure_list('themes')).to_return(status: 503)
       @tools.define_singleton_method(:report_error) {|error, **_| error}
 
-      assert_equal([ChatTools::THEMES_NOTE], notes(@tools.call('search_songs', {'query' => 'しまうま'})))
+      result = @tools.call('search_songs', {'query' => 'しまうま'})
+
+      assert_equal([ChatTools::THEMES_NOTE], notes(result))
+      assert_equal(rows(result).size, result.count)
     end
 
     # 🔴 **あだ名を読み替えられずに 0 件になっても、「曲が無い」と区別が付く**（#802）。
     def test_search_songs_tells_the_nicknames_are_unavailable
+      reported = []
+      @tools.define_singleton_method(:report_error) {|_error, **options| reported.push(options[:list])}
       stub_request(:get, singers_url).to_return(status: 503)
       result = @tools.call('search_songs', {'query' => 'くどまゆ'})
 
       assert_empty(rows(result))
+      assert_equal(['singers'], reported)
       assert_include(notes(result), ChatTools::NICKNAME_NOTE)
     end
 
