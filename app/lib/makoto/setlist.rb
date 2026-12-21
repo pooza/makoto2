@@ -165,7 +165,8 @@ module Makoto
     # **並びの都合はここ（ライブの選曲）で持ち、データの区分は触らない。**
     #
     # ⚠ 間引く理由は量ではなく塊 — **発売日順に並べる以上、同じアルバムの曲は必ず
-    # 隣接する**ので、そのまま入れると 4 曲続けて流れる（→ docs/CLAUDE.md）。
+    # 隣接する**ので、そのまま入れると 4 曲続けて流れる（→ docs/birthday-live.md
+    # 「間引きは seed ではなくライブの選曲側で持つ」）。
     def excluded?(track)
       return true if exclusions('collections').include?(dedupe(track[:collection_name]))
       return exclusions('tracks').include?(dedupe(track[:name]))

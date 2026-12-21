@@ -428,7 +428,7 @@ module Makoto
     end
 
     # 🔴 **同じ枠なら何度呼んでも同じ前置き**（状態を持たない）。⚠ **落ちて戻って
-    # きても・別の箱で下見しても同じ**（→ docs/CLAUDE.md）。
+    # きても・別の箱で下見しても同じ**（→ docs/health.md「投稿の欠落は詰めない」）。
     def test_the_same_slot_gives_the_same_prefix
       add_prefixes(5)
 

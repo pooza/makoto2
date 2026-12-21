@@ -23,7 +23,7 @@ git diff --stat <前のタグ>..origin/develop
 
 ## 2. 5 観点を並列に走らせる
 
-Agent ツールで **1 観点 1 サブエージェント・同じ応答の中で 5 本**。各エージェントには「範囲（`<前のタグ>..origin/develop`）・観点・下の焦点・`docs/CLAUDE.md` の該当する設計の節を読むこと・赤 / 黄 / 緑の定義・各指摘に起きる条件（入力と状態）を付けること」を渡す。⚠ 自分の見立ては渡さない（独立に読ませる）。
+Agent ツールで **1 観点 1 サブエージェント・同じ応答の中で 5 本**。各エージェントには「範囲（`<前のタグ>..origin/develop`）・観点・下の焦点・`docs/CLAUDE.md`「docs 一覧」から該当する設計の docs を引いて読むこと・赤 / 黄 / 緑の定義・各指摘に起きる条件（入力と状態）を付けること」を渡す。⚠ 自分の見立ては渡さない（独立に読ませる）。
 
 | 観点 | 焦点 |
 | --- | --- |
@@ -31,7 +31,7 @@ Agent ツールで **1 観点 1 サブエージェント・同じ応答の中で
 | 外部 API 契約 | Mastodon API（モロヘイヤ経由・冪等キー・429）、iTunes Search API、cure-api、`ginseng-*` の interface、LLM プロバイダ |
 | 並行性・ライフサイクル | 常駐プロセス・スケジューラ（`Scheduler` / `PostingJob#claim`）・pid と孤児・痕跡の書き込み・systemd の `Restart=always`・SQLite 接続 |
 | エラー処理・観測性 | 例外の分類、fail-open / fail-closed の向き、`makoto status` と `/healthz` の判定、`rehearsal report` の赤、ログの個人情報 |
-| コーディングスタイル・規約整合性 | rubocop、`rake config:lint`、設定のスラッシュ記法、2 スペースの論理インデント、表記規約（`docs/CLAUDE.md`「コーディング規約」） |
+| コーディングスタイル・規約整合性 | rubocop、`rake config:lint`、設定のスラッシュ記法、2 スペースの論理インデント、表記規約（`docs/CLAUDE.md`「コーディング規約」）、Ruby の規約（`docs/repo-structure.md`「Ruby（RuboCop）」） |
 
 ⚠ **Codex（`chatgpt-codex-connector[bot]`）はリリース PR で走る**ので、そちらと重なる指摘は 1 つにまとめる（#38）。Codex の P2 は 1 巡だけ。
 

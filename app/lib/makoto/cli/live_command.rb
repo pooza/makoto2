@@ -150,7 +150,7 @@ module Makoto
     # 下見すると 11/4 が 11/5 になる（→ MessageCommand と同じ理由）。
     # ⚠⚠ **規則の正本は `ScriptImporter.parse_date`**（#96）。🔴 **`Date.parse` に戻さない** —
     # **`11-4` が 8 月 11 日になり、エラーにならずそれらしい並びが出る。**
-    # ⚠ **下見はライブの日付そのものに対する唯一の防御**（→ docs/CLAUDE.md）。
+    # ⚠ **下見はライブの日付そのものに対する唯一の防御**（→ #62）。
     def preview_date(value)
       return ScriptImporter.parse_preview_date(value) || Date.today
     end

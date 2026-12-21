@@ -138,7 +138,7 @@ module Makoto
 
     # ⚠⚠ **運用上必須の設定が、消しても `rake config:lint` を通らないこと。**
     # ⚠ **「親キーだけを required にしても、中身が欠けた設定は通り抜ける」**という
-    # 逆も見る（→ docs/CLAUDE.md のコーディング規約）。
+    # 逆も見る（→ docs/repo-structure.md「Ruby（RuboCop）」）。
     #
     # ⚠ `/http` は **`origin/main` からの持ち越しで schema に無かった**（#80 の緑 3）。
     # ⚠⚠ **`timeout` が欠けると 1 本の投稿が既定の 60 秒 × 再送で枠を跨ぐ**（#90 で
