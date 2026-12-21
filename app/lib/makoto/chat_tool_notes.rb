@@ -6,9 +6,9 @@ module Makoto
   # 「曲が無い」と読みうる（`read_news` の `note` と同じ考え方）。
   # ⚠ 添えるのは調べきれなかったことがあるときだけ。ふだんの形（曲の並び）は変えない。
   module ChatToolNotes
-    THEMES_NOTE = '曲がどの作品で使われたかの一覧を引けなかった。themes が無くても「主題歌ではない」とは言えない'.freeze
-    SERIES_NOTE = '作品名の一覧を引けなかった。themes の series は作品名ではなく内部の記号なので、そのまま口にしない'.freeze
-    NICKNAME_NOTE = '歌手のあだ名の辞書を引けず、語のまま探した。語があだ名なら、見つからなくても「曲が無い」とは言えない'.freeze
+    THEMES_NOTE = '曲がどの作品で使われたかの一覧を引けなかった。themes が無いことを根拠に「主題歌ではない」と断定しない'.freeze
+    SERIES_NOTE = '作品名の一覧を引けなかった。themes の series は作品名ではなく内部の記号なので、口にせず、記号から作品名を推測もしない'.freeze
+    NICKNAME_NOTE = '歌手のあだ名の辞書を引けず、語のまま探した。語があだ名かもしれないので、見つからなくても「曲が無い」と断定しない'.freeze
 
     private
 
