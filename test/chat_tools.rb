@@ -81,8 +81,15 @@ module Makoto
         release_date: Date.parse(released), dedupe_key: TrackImporter.dedupe_key(name))
     end
 
+    # ⚠ 調べきれなかったことがあると `{songs, notes}` の形になる（#802）。
     def rows(result)
-      return JSON.parse(result.content)
+      content = JSON.parse(result.content)
+      return content.is_a?(Hash) ? content['songs'] : content
+    end
+
+    def notes(result)
+      content = JSON.parse(result.content)
+      return content.is_a?(Hash) ? content['notes'] : []
     end
 
     # 🔴 **歌の曲だけを、新しい順に、同じ曲を 1 つにして返す**（劇伴・カラオケは「お勧めの曲」にならない）。
@@ -243,6 +250,42 @@ module Makoto
       assert_false(result.error?)
       assert_equal([nil], rows(result).map {|row| row['themes']})
       assert_equal(1, reported.size)
+    end
+
+    # 🔴 **調べきれなかったことがモデルに伝わる**（#802）。⚠ 正常なときの形は変えない。
+    def test_search_songs_tells_what_it_could_not_look_up
+      stub_themes
+
+      assert_empty(notes(@tools.call('search_songs', {'query' => 'しまうま'})))
+      @tools.instance_variable_get(:@lists).clear
+      stub_request(:get, cure_list('themes')).to_return(status: 503)
+      @tools.define_singleton_method(:report_error) {|error, **_| error}
+
+      assert_equal([ChatTools::THEMES_NOTE], notes(@tools.call('search_songs', {'query' => 'しまうま'})))
+    end
+
+    # 🔴 **あだ名を読み替えられずに 0 件になっても、「曲が無い」と区別が付く**（#802）。
+    def test_search_songs_tells_the_nicknames_are_unavailable
+      stub_request(:get, singers_url).to_return(status: 503)
+      result = @tools.call('search_songs', {'query' => 'くどまゆ'})
+
+      assert_empty(rows(result))
+      assert_include(notes(result), ChatTools::NICKNAME_NOTE)
+    end
+
+    # 🔴 **`/series` だけが引けなくても、役割は返す**（作品は鍵のまま・#802）。
+    def test_search_songs_keeps_the_roles_without_series
+      reported = []
+      @tools.define_singleton_method(:report_error) {|_error, **options| reported.push(options[:list])}
+      stub_themes
+      stub_request(:get, cure_list('series')).to_return(status: 503)
+      add_track(3000, 'ラブリンク', '歌手', '2020-01-01')
+      result = @tools.call('search_songs', {'query' => 'ラブリンク'})
+      theme = rows(result).find {|row| row['title'] == 'ラブリンク'}['themes'].first
+
+      assert_equal(['dokidoki', 'ED'], theme.values_at('series', 'role'))
+      assert_equal([ChatTools::SERIES_NOTE], notes(result))
+      assert_equal(['series'], reported)
     end
 
     # 🔴 **cure-api が落ちているとき、一覧の数だけ続けて待たない**（#680 の B1）。

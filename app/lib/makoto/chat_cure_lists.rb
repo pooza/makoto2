@@ -21,7 +21,7 @@ module Makoto
     end
 
     def list_budget
-      return config['/chat/lookup/timeout'].to_i
+      return lookup_timeout
     end
 
     # ⚠ 道具の外から引いたとき（締め切りなし）は、1 回ぶんの上限で待つ。

@@ -10,9 +10,15 @@ module Makoto
 
     # 外の口の待ちを短くし、リトライしない（→ モジュールの冒頭）。
     def quick(http)
-      http.timeout = config['/chat/lookup/timeout'].to_i
+      http.timeout = lookup_timeout
       http.retry_limit = 0
       return http
+    end
+
+    # ⚠ `http.timeout` に渡しただけでは、この秒数で切れない（`Net::HTTP` が GET を 1 回やり直す・#803）。
+    # 🔴 **外の口を足すときは、実際の時間でも締め切る**（`Timeout.timeout` → `ChatMemory#fetch_statuses`）。
+    def lookup_timeout
+      return config['/chat/lookup/timeout'].to_i
     end
 
     # 引けなかったときから `/chat/lookup/backoff` のあいだか。

@@ -98,7 +98,7 @@ module Makoto
     def statuses(now)
       return @posts if @posts && @fetched_at && (now - @fetched_at) < refresh_seconds
       return @posts || [] if backing_off?(@failed_at, now)
-      @posts = service.own_statuses(limit: [setting('max_posts').to_i * 2, 40].min)
+      @posts = fetch_statuses
       @fetched_at = now
       @failed_at = nil
       available
@@ -109,6 +109,16 @@ module Makoto
       logger.warn(chat: 'memory', message: 'own statuses unavailable', error_class: e.class.name)
       unavailable(e, now)
       return @posts || []
+    end
+
+    # 🔴 **実際の時間で締め切る**（#803）。`http.timeout` は 1 回の待ちごとで、応答しない相手への GET は `Net::HTTP` が
+    # 自分で 1 回やり直すので、上限の 2 倍（10.1 秒・2026-12-21 実測）待っていた。
+    # ⚠ 例外のクラスは渡さず、外で包む（→ `ChatArticle#fetch`）。
+    def fetch_statuses
+      limit = [setting('max_posts').to_i * 2, 40].min
+      return Timeout.timeout(lookup_timeout) {service.own_statuses(limit:)}
+    rescue Timeout::Error
+      raise Ginseng::GatewayError, 'memory: deadline'
     end
 
     # ⚠ 痕跡を書けなくても返事は止めない。🔴 **引けた回の後始末で落ちても「引けない」にしない**（引けた投稿は使う・#701 の緑）

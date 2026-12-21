@@ -46,7 +46,7 @@
 | `app/lib/makoto/chat_responder.rb` / `chat_gate.rb` / `chat_skip.rb` / `chat_owner_notice.rb` | チャットボットの返事の流れ（#18）。応答してよいかの門（#510）・見送りの判定・オーナーへの知らせ。🔴 **門は LLM を呼ぶ前に通す** |
 | `app/lib/makoto/chat_model.rb` / `chat_usage.rb` / `chat_thread.rb` | 返事を LLM に作らせる口と、費用の見積もり、渡す会話の組み立て。⚠ **呼ぶかどうかは決めず、投稿もしない** |
 | `app/lib/makoto/chat_memory.rb` / `chat_news.rb` / `chat_song_facts.rb` | 返事の前に渡す材料（最近の自分の投稿・ニュースの見出し・会話に出た曲の名義） |
-| `app/lib/makoto/chat_tools.rb` / `chat_cure_lists.rb` / `chat_precure.rb` / `chat_themes.rb` / `chat_article.rb` | 返事の途中でモデルが引く道具（#623）と、その中身（cure-api の一覧・プリキュア・曲の役割・記事の本文） |
+| `app/lib/makoto/chat_tools.rb` / `chat_cure_lists.rb` / `chat_precure.rb` / `chat_themes.rb` / `chat_tool_notes.rb` / `chat_article.rb` | 返事の途中でモデルが引く道具（#623）と、その中身（cure-api の一覧・プリキュア・曲の役割・調べきれなかったことの知らせ・記事の本文） |
 | `app/lib/makoto/chat_lookup.rb` | 返事の途中で引く外の口の待ち方（短く待ち、再送しない・#680） |
 | `app/lib/makoto/impressions.rb` | 他の作品のプリキュアへの感想（#762）。原稿は `makoto-scripts` の `chat/impressions.yaml` |
 | `app/lib/makoto/service/cure_api_service.rb` | cure-api の口（`/singers`）。⚠ **落ちてもライブは止めないが、黙って素通しもしない** |
