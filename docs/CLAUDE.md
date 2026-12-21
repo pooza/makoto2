@@ -78,15 +78,16 @@
 
 | エンドポイント | 返るもの |
 | --- | --- |
-| `GET /series` | `[{"key": "dokidoki", "title": "ドキドキ！プリキュア"}, ...]`（2026-07-30 時点で 24 件） |
+| `GET /series` | `[{"key": "dokidoki", "title": "ドキドキ！プリキュア"}, ...]`（2026-07-30 時点で 24 件）。チャットボットが曲の役割に作品名を添えるのに使う（`ChatThemes`） |
 | `GET /series/index` | `key` の配列だけ |
 | `GET /series/:key` | そのシリーズの詳細 |
-| `GET /singers` | プリキュア歌手の名義（`name` ＋ グループの `members`。2026-08-13 時点で 50 名義）。⚠ **ライブのゲストコーナーが母集合を絞るのに使う**（→ [birthday-live.md](birthday-live.md)「ライブの並びは抽選ではなく整列」） |
+| `GET /girls` | プリキュアの一覧（名前・変身前の名前・声優・誕生日・好きなもの・名乗り・テーマカラー・モチーフ）。チャットボット（`ChatPrecure`）と誕生日のお祝い（`Birthday`）が使う |
+| `GET /themes` | 作品ごとのオープニング・エンディング・挿入歌（作品・役割・話数・曲名・歌）。チャットボットが曲の役割を添えるのに使う（`ChatThemes`） |
+| `GET /singers` | プリキュア歌手の名義（`name` ＋ グループの `members` ＋ あだ名の `nicknames`。2026-08-13 時点で 50 名義）。⚠ **ライブのゲストコーナーが母集合を絞るのに使う**。チャットボットは `nicknames` であだ名を本名に読み替える（`ChatTools`・#669）（→ [birthday-live.md](birthday-live.md)「ライブの並びは抽選ではなく整列」） |
 
 ⚠ **名義の表記揺れは MAKOTO 側で吸収する**（`CureApiService.normalize`＝NFKC ＋ 空白除去。cure-api の `Datasource.normalize_name` と同じ規則）。⚠⚠ **スプレッドシートは「宮本 佳那子」、iTunes 由来の曲データは「宮本佳那子」。**ここが噛み合わないと 1 件も一致しない。
 
 収集スクリプト（[seed/](../seed/)）も同じ方針に揃える。**ローカルの作業コピーのパスを埋め込まない**（`/home/pooza/repos/rubicure/...` のような書き方は、他の端末で動かない）。
-
 
 ### 🔴 設計の各論は話題ごとの docs にある（2026-12-15・#767 で分けた）
 
@@ -96,6 +97,7 @@
 - 曲紹介（前置き ＋ 抽選した 1 曲・前置きの束・語りのトラック） → [songs.md](songs.md)
 - ライブの並び（整列・MC・カバー） → [birthday-live.md](birthday-live.md) の後半
 - チャットボット（LLM・返事を作る口・予算） → [chatbot.md](chatbot.md)
+
 ## 情報の記載先ルール
 
 - **課題・タスク** → GitHub Issue（`pooza/makoto2`）。**インフラ面の課題は `pooza/chubo2` の Issue として起票する**
@@ -211,9 +213,8 @@ git push origin --delete <消したbase>                       # 一時ブラン
 | マイルストーン | 内容 | 重み |
 | --- | --- | --- |
 | `live-2027` | ⚠ **バージョンではない。**2027-11-04 のバースデーライブまでに決める・確かめるもの（2026-12-07 新設・オーナー）。`live-2026` と同じく日付で区切る箱。⚠ **2026-12-07 に #523 / #503 を受けた**（`size:M` ×2・**重み 0 → 6**・箱の無かった設計検討の整理。#523 ライブの本番中に話しかけられたとき・#503 原稿の差し替えだけで回す） | 6 |
-| `1.5` | **チャットボットが自分から動き、見る範囲を広げる版**（2026-12-07 新設・`1.4` の着手前のスコープ検討で送った設計検討の受け皿・オーナー）。#739 自分から話しかける（pooza/hadlar#25 を参考に）・#55 曲紹介の母集団に特撮ソング・#710 記事の画像の中にしか無い情報を読む（`size:M` ×3・**重み 0 → 9**） ⚠ **2026-12-12 に #757・#565 を `1.4` から受け、#762 を追加**（#738 から切り出した感想の原稿・`size:M` ×3・**重み 9 → 18**・オーナー）。⚠ **2026-12-12 に #764 を追加**（v1.4.0 のリリース前レビューの黄・`size:S`・**重み 18 → 19**）。⚠ **2026-12-12 に #767 を追加**（docs・スキル・メモリの棚卸し〈doc-maintenance のスキルと `docs/CLAUDE.md` の分割〉・`size:M`・**重み 19 → 22**・オーナー）。✅ **2026-12-20 に #55 を `on-hold` へ、#565 を `1.6` へ移した**（**重み 22 → 16**・オーナー）。✅ **2026-12-20 に #710 を `on-hold` へ移した**（本文を読む機能でほぼ足りていたため・**重み 16 → 13**・オーナー） | 13 |
-| `1.5.1` | **v1.5.0 のリリース前レビューで送った黄・緑**（2026-12-20 新設・オーナー）。#787 cure-api の一覧を待つ合計に上限・#788 表記の違いで役割が付かない曲・#789 文書を分けた後の取り残し（`size:S` ×3） | 3 |
-| `1.6` | **`1.5` の次の箱**（2026-12-15 新設・重みの目安で区切る・オーナー）。⚠ **2026-12-15 に #768 を追加**（会話から生まれた細かい設定を自動で拾い、ペルソナ・台帳に足すか却下するかをオーナーが判断する・餅つきの会話から・`size:M`・**重み 0 → 3**・オーナー）。⚠ **2026-12-20 に #565 を `1.5` から受けた**（2027-01 の曲データの収集で確かめて閉じる・**重み 3 → 6**・オーナー）。⚠ **2026-12-20 に #779〜#784 を追加**（自分から話しかける機能の実装・設計は #739・**重み 6 → 22**・オーナー） | 22 |
+| `1.5.1` | **v1.5.0 のリリース前レビューで送った黄・緑**（2026-12-20 新設・オーナー）。#787 cure-api の一覧を待つ合計に上限・#788 表記の違いで役割が付かない曲・#789 文書を分けた後の取り残し（`size:S` ×3）。⚠ **2026-12-21 に #793 を追加**（ginseng-core と ginseng-fediverse を最新へ上げる・`size:S`・**重み 3 → 4**・オーナー） | 4 |
+| `1.6` | **`1.5` の次の箱**（2026-12-15 新設・重みの目安で区切る・オーナー）。⚠ **2026-12-15 に #768 を追加**（会話から生まれた細かい設定を自動で拾い、ペルソナ・台帳に足すか却下するかをオーナーが判断する・餅つきの会話から・`size:M`・**重み 0 → 3**・オーナー）。⚠ **2026-12-20 に #565 を `1.5` から受けた**（2027-01 の曲データの収集で確かめて閉じる・**重み 3 → 6**・オーナー）。⚠ **2026-12-20 に #779〜#784 を追加**（自分から話しかける機能の実装・設計は #739・**重み 6 → 22**・オーナー）。⚠ **2026-12-21 に #802・#803 を追加**（v1.5.1 のリリース前レビューの黄・緑・`size:S` ×2・**重み 22 → 24**・オーナー） | 24 |
 
 🗄 **閉じた箱の行は [archive/milestones-0.1-0.5.md](archive/milestones-0.1-0.5.md)・[archive/milestones-0.5.1-0.9.md](archive/milestones-0.5.1-0.9.md)・[archive/milestones-1.md](archive/milestones-1.md)、箱を割った・`0.7` と `0.8` の名前を入れ替えた経緯は [archive/milestones-history.md](archive/milestones-history.md)**（2026-12-15・#767）。🔴 **2026-09-23 より前の記録の `0.7` / `0.8` は逆の箱を指す**（→ 同じファイル）。⚠ **同期の `milestones.sh` は、この表とアーカイブの表の両方を読む**
 
@@ -223,11 +224,12 @@ git push origin --delete <消したbase>                       # 一時ブラン
 - 当日通しリハーサルの測り方（投稿の所要・`MAX_SCALE`） → [rehearsal.md](rehearsal.md)
 - 🗄 済んだ版の記録 → [archive/releases-1.md](archive/releases-1.md)・[archive/releases-0.md](archive/releases-0.md)（リリースの節）／[archive/release-reviews-1.md](archive/release-reviews-1.md)・[archive/release-reviews-0.md](archive/release-reviews-0.md)（リリース前レビュー）／[archive/rehearsals.md](archive/rehearsals.md)・[archive/rehearsals-early.md](archive/rehearsals-early.md)（リハーサル）／[archive/work-0.6.md](archive/work-0.6.md)・[archive/work-0.7.md](archive/work-0.7.md)・[archive/work-0.8-0.9.md](archive/work-0.8-0.9.md)（箱ごとの作業の記録）
 - 🔴 **新しい版のリリースの節は [archive/releases-1.md](archive/releases-1.md) の先頭に足す**（release スキルの 11.）。⚠ 60KB を超えそうなら次のファイルへ割る（→ [doc-maintenance](../.claude/skills/doc-maintenance/SKILL.md)）
+
 ## CI（2026-07-30 決定・#6）
 
 GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（[.github/workflows/test.yml](../.github/workflows/test.yml)）。`develop` / `main` / `feature/**` への push と、`develop` / `main` 宛の PR が対象。
 
-- **CI に秘密情報を持たせない。** `config/local_sample.yaml` をそのままコピーして使う。**テストは WebMock で通信を遮断してある**ので、CI から実サーバーへは 1 通も飛ばない（→ コーディング規約の WebMock の項）
+- **CI に秘密情報を持たせない。** `config/local_sample.yaml` をそのままコピーして使う。**テストは WebMock で通信を遮断してある**ので、CI から実サーバーへは 1 通も飛ばない（→ [repo-structure.md](repo-structure.md)「Ruby（RuboCop）」の WebMock の項）
 - `rake migration:run` も流す。マイグレーションが 0 本の間も正常終了する
 - ⚠ **CI があってもローカル実行を省略しない。** 「CI が見るから」でローカルの lint / test を飛ばさない（規約どおり）
 - **Dependabot**（[.github/dependabot.yml](../.github/dependabot.yml)）は **`open-pull-requests-limit: 0`**。バージョン更新の PR は止め、**セキュリティ更新の PR だけ受ける**（別枠なので届く）。締め切りまでは更新 PR のノイズを避ける。モロヘイヤと同じ方針。脆弱性アラート自体はリポジトリ設定側で有効
@@ -246,10 +248,10 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 - ⚠⚠ **`exit` を呼びうるメソッドは `assert_raise(SystemExit)` で囲う** — ⚠ **囲い忘れは自分のテストではなく、後ろに並んだ全部を消す**
 - ⚠ **件数は `develop` と比べる**（🔴 **絶対値を docs に書かない** — ⚠⚠ **テストは増えるので、書いた瞬間から古くなる**）
 
-
 ## リポジトリ構成とコーディング規約
 
 → [repo-structure.md](repo-structure.md)（ディレクトリの骨組み・台詞コーパスのスキーマ・Ruby の規約）
+
 ## コーディング規約
 
 ### ドキュメント表記規約
@@ -263,7 +265,6 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
   - 🔴 **リポジトリ内は `../app/...` の形**（2026-09-15・Codex の P3）。⚠⚠ **`../blob/develop/...` は Issue の本文でなら正しい**（あちらは `/pooza/makoto2/issues/N` から解決する）が、**`docs/CLAUDE.md` は `/blob/<revision>/docs/` にあるので `blob` が 2 つ付いて 404** — ⚠ **Issue に書いた文をそのまま docs へ移すと壊れる。**
 - 🔴 **増えていく数を地の文に書かない**（2026-09-13・Codex の P2）— ⚠⚠ **「6 回リハーサルした並び」は 7 回目を足したその PR の中で古くなった**（`0.5.1` / `0.9` の行と [track-corpus.md](track-corpus.md) の 3 箇所）。⚠ **数ではなく数え方を置く**（「当日通しリハーサルを重ねた並び」・回数は各回の節が正本）
 
-
 ## セッション開始時の同期手順
 
 🔴 **手順の正本はスキル [sync](../.claude/skills/sync/SKILL.md)。**経緯と踏んだ記録 → [sync-notes.md](sync-notes.md)（1.〜9.）・[sync-notes-2.md](sync-notes-2.md)（10.〜13.）
@@ -271,6 +272,7 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 ## デプロイ・運用
 
 🔴 **当てる手順の正本はスキル [deploy](../.claude/skills/deploy/SKILL.md)。**実行環境・デプロイの決まり → [operations.md](operations.md)
+
 ## スタック（2026-07-30 決定・#2）
 
 **Ruby ＋ `ginseng-*` 系 gem。常駐プロセス 1 本 ＋ プロセス内スケジューラ。**
@@ -284,8 +286,8 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 | `ginseng-fediverse` | `mastodon_service.rb` があり、投稿疎通（#7）がほぼ消える |
 | 常駐 1 本 ＋ 内蔵スケジューラ | Redis 不要で 2GB CT に収まる。監視対象が 1 プロセスなので死活監視も単純 |
 
-
 上流（`ginseng-*`）への追随の当番と各回の記録 → [upstream.md](upstream.md)、往復の分担・lint の正本 → [ginseng.md](ginseng.md)（手順の正本はスキル [upstream](../.claude/skills/upstream/SKILL.md)）
+
 ### 却下した選択肢
 
 - **Sidekiq + Redis（旧実装・モロヘイヤ踏襲）** — モロヘイヤは webhook を大量に捌くので必要だが、MAKOTO の負荷は平常時 5〜7 投稿/日 ＋ ライブ当日 8 時間で桁が違う。**2GB CT に重く、孤児プロセスを撒いた構成そのもの**
@@ -304,8 +306,8 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 
 🔴 **2026-10-20 に #19 の評価で更新した → `claude-opus-5-5`（Opus 5.5）・台詞は同梱しない**（[chatbot.md](chatbot.md)「#19 の評価で決めたこと」）。⚠ **「全機能で同じモデル」は変えていない**（後継に移しただけ）。⚠ **この節の以下の見積もり（コーパス同梱・Opus 5 の単価）は 2026-07-30 時点のもので、下記で置き換えた。**
 
-
 評価で決めたこと・返事を作る口・予算 → [chatbot.md](chatbot.md)
+
 ## データストア（2026-07-30 決定・#4）
 
 **SQLite ＋ Sequel。**

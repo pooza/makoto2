@@ -17,7 +17,7 @@ Sequel.migration do
     #
     # `cure_api_key` が null なのは劇場版・オールスターズで、cure-api の
     # `/series` は TV シリーズしか返さないため。足りない情報は MAKOTO 側に
-    # 抱え込まず cure-api を伸ばす（docs/CLAUDE.md の方針）。
+    # 抱え込まず cure-api を伸ばす（docs/CLAUDE.md「プリキュアの情報は cure-api から REST で取る」）。
     create_table(:series) do
       primary_key :id
       String :name, null: false

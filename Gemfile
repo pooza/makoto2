@@ -2,10 +2,10 @@ source 'https://rubygems.org'
 # 下限: 実機（bydo / rubicon）と CI の Ruby が 4.0 系（4.0.6・YJIT 有効）。
 # ⚠ 上限: メジャーは非互換が入りうるので、実機に入っていない系列で走らせない。
 #   ⚠⚠ 事故が理由の pin ではない。外すのは「実機と CI の Ruby を 5.x にし、
-#   当日通しリハーサルを 5.x で通した」とき（→ docs/CLAUDE.md の当日通し）。
+#   当日通しリハーサルを 5.x で通した」とき（→ docs/rehearsal.md）。
 ruby '>= 4.0', '< 5.0'
-gem 'ginseng-core', github: 'pooza/ginseng-core', tag: 'v7.2.2', require: 'ginseng'
-gem 'ginseng-fediverse', github: 'pooza/ginseng-fediverse', tag: 'v10.0.2',
+gem 'ginseng-core', github: 'pooza/ginseng-core', tag: 'v7.4.2', require: 'ginseng'
+gem 'ginseng-fediverse', github: 'pooza/ginseng-fediverse', tag: 'v10.0.5',
   require: 'ginseng/fediverse'
 # チャットボットの応答（#18）。⚠ **公式の Ruby SDK**（Messages API・structured outputs）。
 # ⚠ 2.x は API 版 `2026-10-21` に合わせた系列。⚠ 出たばかりの版を避けて 2.3（2026-10-23）から。

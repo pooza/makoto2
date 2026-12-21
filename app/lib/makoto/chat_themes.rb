@@ -12,9 +12,35 @@ module Makoto
     # ⚠ 同じ曲のカバーは書かない（役割を付けてよい）。「ここにいるよ」は作詞・作曲が違う（宮本佳那子さんの盤と、
     # Max Heart の挿入歌・v1.5.0 のリリース前レビュー）。
     NAMESAKES = {'ここにいるよ' => ['宮本佳那子']}.freeze
-    LAST_BRACKET = /(?:#{TrackName::BRACKETS})[[:space:]]*\z/
+    # 曲名の末尾の但し書き。括弧書きのほか、括弧の後ろに続く `(TVサイズ)Type.Ⅰ` と `for the Movie`（#788）。
+    TYPE_NOTE = /(?<![[:alpha:]])Type\.?[[:space:]]*[IVXⅠ-Ⅻ]+/i
+    MOVIE_NOTE = /[[:space:]]for the Movie/i
+    LAST_NOTE = /(?:#{TrackName::BRACKETS}|#{TYPE_NOTE}|#{MOVIE_NOTE})[[:space:]]*\z/
+    # 供給元と cure-api で別の文字が使われている記号（`Dokkin◇` と `Dokkin♢`・#788）。
+    # 🔴 **突き合わせるときだけ落とす。**`TrackImporter::NOISE` や別名の表に足すと、選曲の同一視まで動く。
+    DIAMONDS = '◇♢'.freeze
+    # 盤によって表記が違う主題歌（正規化した後の鍵の一部 => 寄せる先・#788）。🔴 **曲名を特定できる長さで書く**
+    # （`夢見る` だけでは別の曲まで寄る）。⚠ 「夢見る奇跡たち」は誤記（→ `seed/track_corrections.yaml`）。cure-api の側は
+    # 2026-12-21 に直したが、カバー盤に残っている。
+    SPELLINGS = {
+      'ガンバランスdeダンス夢見る' => 'ガンバランスdeダンス夢みる',
+      'ワンダーウインターヤッター' => 'ワンダーウィンターヤッター',
+      'ムリムリありありinじゃあない' => 'ムリムリありありinじゃぁない',
+    }.freeze
 
     private
+
+    # `search_songs` が返す 1 行。⚠ 役割の無い曲には `themes` のキーごと付けない。
+    def song_row(track, index)
+      song = {
+        title: track[:name],
+        artist: track[:artist_name],
+        album: track[:collection_name],
+        released: track[:release_date]&.to_s,
+      }
+      themes = themes_of(track, index)
+      return themes.empty? ? song : song.merge(themes:)
+    end
 
     # 曲 => 添える役割の並び。⚠ 無ければ空配列。
     def themes_of(track, index)
@@ -28,20 +54,26 @@ module Makoto
     def namesake?(keys, artist)
       artist = CureApiService.normalize(artist.to_s)
       return NAMESAKES.any? do |title, artists|
-        next false unless keys.include?(TrackImporter.dedupe_key(title))
+        next false unless keys.include?(theme_key(title))
         artists.any? {|name| artist.include?(name)}
       end
     end
 
     # 突き合わせる鍵を、詳しいものから順に並べる。
     #
-    # 🔴 **括弧書きは末尾から 1 つずつ落とす。**一度に全部落とすと、`DANZEN! ふたりはプリキュア(Ver.Max Heart)(映画サイズ)`
+    # 🔴 **但し書きは末尾から 1 つずつ落とす。**一度に全部落とすと、`DANZEN! ふたりはプリキュア(Ver.Max Heart)(映画サイズ)`
     # が無印の曲に、`~Hybrid ver.~ (『…』より)` が前期の曲に当たる（別の作品・別の時期の役割になる）。
     def theme_keys(name)
       names = [name.to_s]
-      names.push(names.last.sub(LAST_BRACKET, '')) while names.last.match?(LAST_BRACKET)
+      names.push(names.last.sub(LAST_NOTE, '')) while names.last.match?(LAST_NOTE)
       names.push(TrackName.base(name))
-      return names.map {|value| TrackImporter.dedupe_key(value)}.reject(&:empty?)
+      return names.map {|value| theme_key(value)}.reject(&:empty?)
+    end
+
+    def theme_key(name)
+      key = TrackImporter.dedupe_key(name).delete(DIAMONDS)
+      SPELLINGS.each {|from, to| key = key.sub(from, to)}
+      return key
     end
 
     def themes_index
@@ -49,7 +81,8 @@ module Makoto
       titles = theme_list('series').to_h {|series| [series['key'], series['title']]}
       return index_themes(records, titles)
     rescue => e
-      logger.warn(chat: 'tool', list: 'themes', message: 'unavailable', error_class: e.class.name)
+      logger.warn(chat: 'tool', list: 'themes', message: 'unavailable',
+        error_class: e.class.name, reason: list_reason(e))
       report_error(e, chat: 'tool', list: 'themes') unless e.is_a?(self.class::BackingOff)
       return {exact: {}, base: {}}
     end
@@ -68,8 +101,8 @@ module Makoto
         title = record['title']
         row = theme_row(record, titles)
         {
-          exact: TrackImporter.dedupe_key(title),
-          base: TrackImporter.dedupe_key(TrackName.base(title)),
+          exact: theme_key(title),
+          base: theme_key(TrackName.base(title)),
         }.each {|kind, key| (index[kind][key] ||= []).push(row)}
       end
       return index

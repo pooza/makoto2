@@ -39,6 +39,23 @@
 
 ✅ **実例**（2026-08-20）: **#100（429 で `Retry-After` を見ない）を `pooza/ginseng-core#525` として上流へ出した。**⚠ **#95（`return` の多行チェイン）は上流に既に判断があった**ので**makoto2 側はクローズ**（→ 下記「lint の設定」）。
 
+### ✅ 追随した（2026-12-21・#793）— core 7.2.2 → 7.4.2・fediverse 10.0.2 → 10.0.5
+
+| 変わったこと | makoto2 に当たるか |
+| --- | --- |
+| core 7.4.2（security）: `Logger` に URI をオブジェクトのまま渡すと、資格情報が伏せられずに出ていた | `app` と `bin` の `logger` の呼び出しを検索した範囲で、URI のオブジェクトを渡す行は無い |
+| core 7.4.1: `process_pattern` を宣言した常駐の `ps` を 5 秒で打ち切る | 宣言していない（#605）ので `ps` を呼ばない |
+| core 7.4.1: `Ginseng::Daemon` を読むだけでは `open3` が入らない | `Open3` を使う `package.rb` は自分で `require` している |
+| core 7.4.0: `mkcol` でも `host_validator` が効く | `mkcol` を使っていない |
+| core 7.3.2・7.3.3: ホストの無い URL・送れないスキームを、送る前に `GatewayError` にする | 記事（`ChatArticle`）と見出し（`ChatNews`）は 最初の URL は `host_validator` の拒否が先に効くので、`rejection` での分類は変わらない。⚠ **リダイレクト先にホストが無い形（`http:///x` など）は、拒否ではなく `Unsupported redirect` になり、Sentry へ送らずログだけに残る**（どちらの版でも接続はしない・v1.5.1 のリリース前レビュー） |
+| core 7.3.1: `start` だけを上書きした常駐が TERM で終わらない不具合を直した | `MakotoDaemon` は `stop` も上書きして `super` を呼ばないので、変わらない |
+| core 7.3.0: `CommandLine#exec(max_bytes:)` | `CommandLine` を使っていない |
+| fediverse 10.0.3〜10.0.5: 無毒化（`escape_sigils`）の速さと境界 | 使うのは `MastodonService.escape_sigils`（`TrackPresenter`）。変わるのは `#2・5次元` のような形と、長すぎるタグ名だけ |
+
+- ✅ `bundle update --conservative` で動いたのは 2 つの gem だけ
+- ✅ 下見の全文（`live setlist --date=2027-11-04 --mc --body --limit=160`・`morning preview --date=2026-12-22`）が前後で一致。曲と原稿の全件に `escape_sigils` を当てた結果も前後で一致
+- ✅ 1523 tests / 0 failures・rubocop 0・`config:lint` OK・bundler-audit 0
+
 ### ✅ 追随した（2026-12-07・#736）— core 7.1.1 → 7.2.0・fediverse 10.0.0 → 10.0.1・style 1.1.15 → 1.1.16
 
 🔴 **きっかけは addressable の Dependabot アラート 14 件**（2026-12-02〜03 公開・medium 6 / low 8・すべて 2.10.0 で直る）。⚠ bundler-audit の DB には同期の時点で載っておらず 0 件と出た。core 7.2.0 が addressable の床を 2.10.0 に上げたので、dependabot の #735（addressable だけ）ではなく追随で塞いだ。

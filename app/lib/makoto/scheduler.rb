@@ -112,7 +112,8 @@ module Makoto
     end
 
     # 1 回ぶんの叩き。⚠⚠ **1 本の投稿が落ちても他を巻き込まない。**ライブ当日に
-    # 1 本の例外で残りの枠を全部落とすのが最悪の壊れ方（→ docs/CLAUDE.md）。
+    # 1 本の例外で残りの枠を全部落とすのが最悪の壊れ方（→ docs/health.md
+    # 「投稿の欠落は詰めない」）。
     def tick(time = nil)
       time ||= Time.now
       results = @jobs.map do |job|

@@ -168,6 +168,45 @@ module Makoto
       end
     end
 
+    # 🔴 **供給元と表記が違うだけの曲にも付ける**（#788）。⚠ 括弧の後ろに続く但し書きと、別の文字の菱形。
+    def test_search_songs_matches_other_notations
+      stub_themes(THEMES + [
+        {series: 'hugtto', role: 'OP', period: '前半', title: 'Dokkin♢ソング！', singer: '北川理恵'},
+        {series: 'hugtto', role: 'OP', period: '後半', title: 'Dokkin♢ソング！Part2', singer: '北川理恵'},
+      ])
+
+      {
+        'レッツ!(TVサイズ)Type.Ⅰ' => '前期',
+        'レッツ!(TVサイズ) Type.IV' => '前期',
+        'レッツ! for the Movie(映画size)' => '前期',
+        'レッツ!~Hybrid ver.~ for the Movie' => '後期',
+        'Dokkin◇ソング!' => '前半',
+        'Dokkin◇ソング! Part2(TVサイズ)' => '後半',
+      }.each do |name, period|
+        assert_equal([period], themes_for(name)&.map {|theme| theme['period']}, name)
+      end
+      assert_nil(themes_for('レッツ!Prototype.I'))
+    end
+
+    # 🔴 **盤によって表記が違う主題歌にも付ける**（#788）。⚠ 「夢見る」の付く別の曲には付けない。
+    def test_search_songs_matches_known_spellings
+      stub_themes([
+        {series: 'fresh', role: 'ED', period: 'A', title: 'ガンバランスdeダンス〜夢みる奇跡たち〜', singer: '宮本佳那子'},
+        {series: 'fresh', role: 'ED', period: 'B', title: 'ワンダー☆ウィンター☆ヤッター！！', singer: '五條真由美'},
+        {series: 'fresh', role: 'ED', period: 'C', title: 'ムリムリ？！ ありあり！！ INじゃぁな〜い？！', singer: '五條真由美'},
+      ])
+
+      {
+        'ガンバランス de ダンス～夢みる奇跡たち～' => 'A',
+        'ガンバランスdeダンス~夢見る奇跡たち~ (『Yes!プリキュア5』より)' => 'A',
+        'ワンダー☆ウインター☆ヤッター!!' => 'B',
+        'ムリムリ!? ありあり!! INじゃあな~い?! (TV size)' => 'C',
+      }.each do |name, period|
+        assert_equal([period], themes_for(name)&.map {|theme| theme['period']}, name)
+      end
+      assert_nil(themes_for('夢見る奇跡'))
+    end
+
     # 🔴 **同じ題の別の曲には、役割を付けない**（宮本佳那子さんの「ここにいるよ」）。⚠ 元の曲には付ける。
     def test_search_songs_tells_namesakes_apart
       stub_themes([{series: 'dokidoki', role: '挿入歌', period: '第8話', title: 'ここにいるよ', singer: '別の歌手'}])
@@ -237,6 +276,69 @@ module Makoto
 
       assert_not_nil(themes_for('ラブリンク'))
       assert_requested(:get, cure_list('series'), times: 1)
+    end
+
+    # 遅いが成功する cure-api（秒は一覧ごと）。
+    def stub_slow_lists(seconds)
+      {'singers' => SINGERS, 'themes' => THEMES, 'series' => SERIES}.each do |path, body|
+        stub_request(:get, cure_list(path)).to_return do
+          sleep(seconds.fetch(path, 0))
+          {status: 200, body: body.to_json, headers: {'Content-Type' => 'application/json'}}
+        end
+      end
+    end
+
+    # 🔴 **遅いが成功する一覧を順に待っても、合計は上限まで**（#787）。⚠ 上限に届いても曲は返る。
+    def test_search_songs_waits_for_the_lists_within_one_budget
+      @tools.define_singleton_method(:list_budget) {0.3}
+      @tools.define_singleton_method(:report_error) {|error, **_| error}
+      stub_slow_lists('singers' => 0.2, 'themes' => 5, 'series' => 5)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = @tools.call('search_songs', {'query' => 'しまうま'})
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      assert_false(result.error?)
+      assert_equal([nil], rows(result).map {|row| row['themes']})
+      assert_operator(elapsed, :<, 2)
+      assert_not_requested(:get, cure_list('series'))
+    end
+
+    # 🔴 **ほかの一覧に待ちを使われて切れた一覧は、次の道具で引く**（v1.5.1 のリリース前レビュー）。Sentry へも送らない。
+    def test_a_list_cut_by_the_others_is_fetched_next_time
+      reported = []
+      @tools.define_singleton_method(:list_budget) {0.5}
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error)}
+      stub_slow_lists('singers' => 0.35, 'themes' => 5, 'series' => 5)
+      @tools.call('search_songs', {'query' => 'しまうま'})
+      stub_themes
+
+      assert_empty(reported)
+      assert_not_nil(themes_for('ラブリンク'))
+    end
+
+    # ⚠ 十分に待っても返らない一覧は相手の不調とみなし、しばらく引かない。どの一覧かを残す。
+    def test_a_list_that_never_answers_backs_off
+      reported = []
+      @tools.define_singleton_method(:list_budget) {0.3}
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error.message)}
+      stub_slow_lists('singers' => 0, 'themes' => 5, 'series' => 5)
+      @tools.call('search_songs', {'query' => 'しまうま'})
+      stub_themes
+
+      assert_equal(['cure-api: deadline /themes'], reported)
+      assert_nil(themes_for('ラブリンク'))
+    end
+
+    # ⚠ 待ちを使い切って引かなかった一覧は、次の道具で引く（失敗の印を付けない）。
+    def test_a_spent_budget_does_not_back_off
+      @tools.define_singleton_method(:remaining_budget) {0}
+      @tools.call('search_songs', {'query' => 'しまうま'})
+
+      assert_not_requested(:get, singers_url)
+      @tools.singleton_class.send(:remove_method, :remaining_budget)
+      stub_themes
+
+      assert_not_nil(themes_for('ラブリンク'))
     end
 
     # read_news の見出し（`ChatNews` の代わり）。
