@@ -1,6 +1,6 @@
 module Makoto
   # 原稿の運用操作。⚠ **原稿の追加がコード変更なしでできること**が #12 の完了条件で、
-  # 管理コンソールを作らない決定の帰結として入口はここ（→ docs/CLAUDE.md）。
+  # 管理コンソールを作らない決定の帰結として入口はここ（→ docs/design.md「管理操作は CLI で行う」）。
   class MessageCommand < Thor
     include Package
 

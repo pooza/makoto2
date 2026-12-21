@@ -10,7 +10,7 @@ module Makoto
     end
 
     # ⚠⚠ **画像を添付しない。URL を貼って SNS のプレビューカードに任せる**
-    # （→ docs/CLAUDE.md）。本文に出るのは曲名・名義・URL の 3 行だけ。
+    # （→ docs/design.md「画像添付は実装しない」）。本文に出るのは曲名・名義・URL の 3 行だけ。
     def test_song_has_three_lines
       expected = "♪ 〜SONGBIRD〜\nキュアソード/剣崎真琴(CV:宮本佳那子)\nhttps://example.test/track/1"
 

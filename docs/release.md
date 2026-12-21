@@ -305,7 +305,7 @@
 
 ## リリース前レビュー
 
-🔴 **手順の正本はスキル [`release-review`](../.claude/skills/release-review/SKILL.md)**（2026-11-05・#536）。⚠ **この節は観点の由来と、各版のレビューの記録**（何が出て、どこへ送ったか）を持つ。
+🔴 **手順の正本はスキル [`release-review`](../.claude/skills/release-review/SKILL.md)**（2026-11-05・#536）。⚠ **この節は観点の由来**を持つ。各版のレビューの記録（何が出て、どこへ送ったか）は [archive/release-reviews-1.md](archive/release-reviews-1.md)・[archive/release-reviews-0.md](archive/release-reviews-0.md) にある。
 
 **単一のセキュリティレビューだけでは実用上の問題が取りこぼされる**（モロヘイヤ・capsicum の両方で実証済み）。以下 5 観点を独立に走らせて指摘を合流させる。
 
@@ -315,7 +315,7 @@
 | 外部 API 契約 | Mastodon API、iTunes Search API、LLM プロバイダの契約整合とレート制限 |
 | 並行性・ライフサイクル | 常駐プロセス、スケジューラ、DB / キャッシュ接続、再接続、孤児プロセス |
 | エラー処理・観測性 | 例外の分類、ログの個人情報漏洩、死活監視、失敗時の再通知 |
-| コーディングスタイル・規約整合性 | lint、命名、表記規約（下記） |
+| コーディングスタイル・規約整合性 | lint、命名、表記規約（[CLAUDE.md](CLAUDE.md)「コーディング規約」）、Ruby の規約（[repo-structure.md](repo-structure.md)） |
 
 指摘は **赤（必修＝データ破損・セキュリティ・ユーザー可視の機能不全）/ 黄（余力があれば＝単一 edge case・観測性ギャップ）/ 緑（送り＝将来の構造改善）** に分類し、赤だけ本リリースで対応する。
 

@@ -8,7 +8,7 @@ module Makoto
   # ⚠ **ライブ用は普段用の部分集合**（実測で確認）。普段用を土台に入れて、ライブ用に
   # 出てくる曲へ `live` を立てる。
   #
-  # ⚠ **収集スクリプトは Python のまま運用ツールとして残す**（→ docs/CLAUDE.md）。
+  # ⚠ **収集スクリプトは Python のまま運用ツールとして残す**（→ docs/CLAUDE.md「スタック」）。
   # ここは取り込みだけを担う。
   class TrackImporter
     include Package

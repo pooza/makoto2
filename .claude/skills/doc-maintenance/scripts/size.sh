@@ -10,20 +10,25 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 limit=60000
 memory="$HOME/.claude/projects/-home-pooza-repos-makoto2/memory"
 status=0
+# ⚠ パイプの中の関数で status を立てても、外へは戻らない（超えていても 0 を返していた・#789）。出た印で見る。
+show() {
+  printf '%s\n' "$1"
+  case $1 in *🔴*) status=1 ;; esac
+}
 report() {
   local f=$1 bytes mark=''
   bytes=$(wc -c < "$f")
-  if [ "$bytes" -gt "$limit" ]; then mark='🔴'; status=1
+  if [ "$bytes" -gt "$limit" ]; then mark='🔴'
   elif [ "$bytes" -gt $((limit * 8 / 10)) ]; then mark='⚠'
   fi
   printf '%8d  %s %s\n' "$bytes" "$f" "$mark"
 }
 echo '== docs'
-for f in docs/*.md docs/archive/*.md; do [ -f "$f" ] && report "$f"; done | sort -rn
+show "$(for f in docs/*.md docs/archive/*.md; do [ -f "$f" ] && report "$f"; done | sort -rn)"
 echo '== skills'
-for f in .claude/skills/*/SKILL.md; do report "$f"; done | sort -rn | head -5
+show "$(for f in .claude/skills/*/SKILL.md; do report "$f"; done | sort -rn | head -5)"
 echo '== memory'
-for f in "$memory"/*.md; do [ -f "$f" ] && report "$f"; done | sort -rn | head -5
+show "$(for f in "$memory"/*.md; do [ -f "$f" ] && report "$f"; done | sort -rn | head -5)"
 lines=$(wc -l < docs/CLAUDE.md)
 if [ "$lines" -gt 600 ]; then echo "🔴 docs/CLAUDE.md は $lines 行（目安 600 行）"; status=1
 else echo "docs/CLAUDE.md は $lines 行（目安 600 行）"; fi
