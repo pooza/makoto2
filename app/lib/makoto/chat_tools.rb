@@ -19,6 +19,7 @@ module Makoto
   # 指示書が「引いて分かった範囲でだけ話す」と決めているので、引けなければ曲名を挙げずにかわす。
   #
   # 🔴 **cure-api は短く待ち、引けなければ `/chat/lookup/backoff` のあいだ引きに行かない**（#680 の B1 → `ChatLookup`）。
+  # 🔴 一覧をいくつ引いても、道具 1 回の待ちの合計は `/chat/lookup/timeout` まで（#787 → `ChatCureLists`）。
   # ⚠ そのあいだの失敗は Sentry へ送らない（止まっている間、道具の失敗ごとに 1 件ずつ積まない）。
   #
   # ⚠⚠ **引いた語も結果もログに出さない**（相手の投稿の一部になりうる）。道具の名前と件数だけ。
@@ -158,21 +159,9 @@ module Makoto
       return failed('引けませんでした')
     end
 
+    # ⚠ 一覧を 3 つ引くので、待ちの合計に上限を置く（#787 → `ChatCureLists`）。
     def search_songs(query)
-      records = narrow(tracks.dataset.where(kind: SONG_KINDS), query)
-      rows = records.reverse(:release_date, :id).limit(SONG_LIMIT * 5).all
-      rows = rows.uniq {|row| row[:dedupe_key]}.first(SONG_LIMIT)
-      index = themes_index
-      return rows.map do |row|
-        song = {
-          title: row[:name],
-          artist: row[:artist_name],
-          album: row[:collection_name],
-          released: row[:release_date]&.to_s,
-        }
-        themes = themes_of(row, index)
-        themes.empty? ? song : song.merge(themes:)
-      end
+      return with_list_budget {find_songs(query)}
     end
 
     # 🔴 **同じ人の別の姿は 1 人にまとめ、`forms` に名前を全部並べる**（キュアアルカナとキュアアルカナ・シャドウ
@@ -208,6 +197,14 @@ module Makoto
     end
 
     private
+
+    def find_songs(query)
+      records = narrow(tracks.dataset.where(kind: SONG_KINDS), query)
+      rows = records.reverse(:release_date, :id).limit(SONG_LIMIT * 5).all
+      rows = rows.uniq {|row| row[:dedupe_key]}.first(SONG_LIMIT)
+      index = themes_index
+      return rows.map {|row| song_row(row, index)}
+    end
 
     # 🔴 **記事が読めないのは外のサイトの都合**（403 / 404 / 時間切れ / HTML でない / 大きすぎる）なので Sentry へ
     # 送らない（ログだけ・#701）。こちらで直せないものを、訊かれるたびに 1 件ずつ積んでいた。

@@ -3,8 +3,34 @@ module Makoto
   # ⚠ `ChatTools` から切り出した（v1.2.0 のリリース前レビューで `Metrics/ClassLength` に当たった）。
   # ⚠ `@lists` / `http` / `config` / `logger` / `backing_off?` / `GIRLS_TTL` / `BackingOff` は
   # 取り込む側のもの。
+  #
+  # 🔴 **道具 1 回で一覧を待つ合計は `/chat/lookup/timeout` まで**（#787）。`search_songs` は 3 つの一覧を順に引くので、
+  # 1 つずつの上限だけだと、落ちてはいないが遅い cure-api に 3 倍待たされる（実況の窓では締め切りで返事を捨てる）。
+  # ⚠ 使い切ったら、残りの一覧は引かずに答える（前に引けたものがあれば使う）。
   module ChatCureLists
     private
+
+    # 道具 1 回ぶんの待ちを数え始める（→ モジュールの冒頭）。
+    def with_list_budget
+      @list_deadline = monotonic + list_budget
+      return yield
+    ensure
+      @list_deadline = nil
+    end
+
+    def list_budget
+      return config['/chat/lookup/timeout'].to_i
+    end
+
+    # ⚠ 道具の外から引いたとき（締め切りなし）は、1 回ぶんの上限で待つ。
+    def remaining_budget
+      return list_budget unless @list_deadline
+      return @list_deadline - monotonic
+    end
+
+    def monotonic
+      return Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    end
 
     # cure-api の一覧（`girls` / `singers` / `themes` / `series`）。
     # ⚠ どれも変わるのは新番組・辞書の手入れのときだけなので、`GIRLS_TTL` 持つ。
@@ -15,7 +41,8 @@ module Makoto
     def list(path)
       state = @lists[path] ||= {}
       return state[:records] if fresh?(state)
-      if backing_off?(state[:failed_at])
+      # ⚠ 待ちを使い切っただけの一覧には、失敗の印を付けない（次の道具で引きに行く）。
+      if backing_off?(state[:failed_at]) || !remaining_budget.positive?
         return state[:records] if state[:records]
         raise self.class::BackingOff, 'cure-api: backing off'
       end
@@ -36,7 +63,7 @@ module Makoto
     def fetch_list(path, state)
       url = config['/cure_api/url'].to_s
       raise Ginseng::ConfigError, '/cure_api/url is missing' if url.empty?
-      records = http.get("#{url}/#{path}").parsed_response
+      records = get_list("#{url}/#{path}").parsed_response
       unless records.is_a?(Array) && records.all?(Hash)
         raise Ginseng::GatewayError, "cure-api: unexpected /#{path}"
       end
@@ -46,6 +73,14 @@ module Makoto
     rescue
       state[:failed_at] = Time.now
       raise
+    end
+
+    # 🔴 **実際の時間で締め切る。**`http.timeout` は socket の 1 回の待ちごとで、少しずつ流す相手には効かない。
+    # ⚠ 例外のクラスは渡さず、外で包む（→ `ChatArticle#fetch`）。
+    def get_list(url)
+      return Timeout.timeout(remaining_budget) {http.get(url)}
+    rescue Timeout::Error
+      raise Ginseng::GatewayError, 'cure-api: deadline'
     end
   end
 end
