@@ -47,7 +47,7 @@
 | core 7.4.1: `process_pattern` を宣言した常駐の `ps` を 5 秒で打ち切る | 宣言していない（#605）ので `ps` を呼ばない |
 | core 7.4.1: `Ginseng::Daemon` を読むだけでは `open3` が入らない | `Open3` を使う `package.rb` は自分で `require` している |
 | core 7.4.0: `mkcol` でも `host_validator` が効く | `mkcol` を使っていない |
-| core 7.3.2・7.3.3: ホストの無い URL・送れないスキームを、送る前に `GatewayError` にする | 記事（`ChatArticle`）と見出し（`ChatNews`）は `host_validator` の拒否が先に効くので、`rejection` での分類は変わらない |
+| core 7.3.2・7.3.3: ホストの無い URL・送れないスキームを、送る前に `GatewayError` にする | 記事（`ChatArticle`）と見出し（`ChatNews`）は 最初の URL は `host_validator` の拒否が先に効くので、`rejection` での分類は変わらない。⚠ **リダイレクト先にホストが無い形（`http:///x` など）は、拒否ではなく `Unsupported redirect` になり、Sentry へ送らずログだけに残る**（どちらの版でも接続はしない・v1.5.1 のリリース前レビュー） |
 | core 7.3.1: `start` だけを上書きした常駐が TERM で終わらない不具合を直した | `MakotoDaemon` は `stop` も上書きして `super` を呼ばないので、変わらない |
 | core 7.3.0: `CommandLine#exec(max_bytes:)` | `CommandLine` を使っていない |
 | fediverse 10.0.3〜10.0.5: 無毒化（`escape_sigils`）の速さと境界 | 使うのは `MastodonService.escape_sigils`（`TrackPresenter`）。変わるのは `#2・5次元` のような形と、長すぎるタグ名だけ |

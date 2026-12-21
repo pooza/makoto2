@@ -1,7 +1,7 @@
 module Makoto
   # チャットボットが返事の途中で引く道具（#623）。⚠ **呼ぶかどうかはモデルが決める**（→ `ChatModel`）。
   #
-  # ## 🔴 持たせるのは 2 つだけ（2026-11-13）
+  # ## 🔴 持たせるのは 3 つだけ（2026-11-13・`read_news` は #654 で足した）
   #
   # | 道具 | 引く先 | 返すもの |
   # | --- | --- | --- |
@@ -30,7 +30,7 @@ module Makoto
     include ChatPrecure
     include ChatThemes
 
-    # cure-api を引かずにいるあいだの失敗（→ クラスの冒頭）。
+    # cure-api を引かずにいるあいだの失敗と、待ちが足りずに切れた一覧（→ クラスの冒頭・`ChatCureLists`）。
     class BackingOff < StandardError; end
 
     # ⚠ 歌の曲だけ（劇伴・カラオケ・インストは「お勧めの曲」にならない）。
@@ -256,7 +256,7 @@ module Makoto
       return hits.one? ? CureApiService.normalize(hits.first['name']) : nil
     rescue => e
       logger.warn(chat: 'tool', tool: 'search_songs', message: 'nicknames unavailable',
-        error_class: e.class.name)
+        error_class: e.class.name, reason: list_reason(e))
       return nil
     end
 

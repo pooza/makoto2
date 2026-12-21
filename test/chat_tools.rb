@@ -303,6 +303,32 @@ module Makoto
       assert_not_requested(:get, cure_list('series'))
     end
 
+    # 🔴 **ほかの一覧に待ちを使われて切れた一覧は、次の道具で引く**（v1.5.1 のリリース前レビュー）。Sentry へも送らない。
+    def test_a_list_cut_by_the_others_is_fetched_next_time
+      reported = []
+      @tools.define_singleton_method(:list_budget) {0.5}
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error)}
+      stub_slow_lists('singers' => 0.35, 'themes' => 5, 'series' => 5)
+      @tools.call('search_songs', {'query' => 'しまうま'})
+      stub_themes
+
+      assert_empty(reported)
+      assert_not_nil(themes_for('ラブリンク'))
+    end
+
+    # ⚠ 十分に待っても返らない一覧は相手の不調とみなし、しばらく引かない。どの一覧かを残す。
+    def test_a_list_that_never_answers_backs_off
+      reported = []
+      @tools.define_singleton_method(:list_budget) {0.3}
+      @tools.define_singleton_method(:report_error) {|error, **_| reported.push(error.message)}
+      stub_slow_lists('singers' => 0, 'themes' => 5, 'series' => 5)
+      @tools.call('search_songs', {'query' => 'しまうま'})
+      stub_themes
+
+      assert_equal(['cure-api: deadline /themes'], reported)
+      assert_nil(themes_for('ラブリンク'))
+    end
+
     # ⚠ 待ちを使い切って引かなかった一覧は、次の道具で引く（失敗の印を付けない）。
     def test_a_spent_budget_does_not_back_off
       @tools.define_singleton_method(:remaining_budget) {0}

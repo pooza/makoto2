@@ -2,7 +2,7 @@ source 'https://rubygems.org'
 # 下限: 実機（bydo / rubicon）と CI の Ruby が 4.0 系（4.0.6・YJIT 有効）。
 # ⚠ 上限: メジャーは非互換が入りうるので、実機に入っていない系列で走らせない。
 #   ⚠⚠ 事故が理由の pin ではない。外すのは「実機と CI の Ruby を 5.x にし、
-#   当日通しリハーサルを 5.x で通した」とき（→ docs/CLAUDE.md の当日通し）。
+#   当日通しリハーサルを 5.x で通した」とき（→ docs/rehearsal.md）。
 ruby '>= 4.0', '< 5.0'
 gem 'ginseng-core', github: 'pooza/ginseng-core', tag: 'v7.4.2', require: 'ginseng'
 gem 'ginseng-fediverse', github: 'pooza/ginseng-fediverse', tag: 'v10.0.5',
