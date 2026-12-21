@@ -19,6 +19,14 @@ module Makoto
     # 供給元と cure-api で別の文字が使われている記号（`Dokkin◇` と `Dokkin♢`・#788）。
     # 🔴 **突き合わせるときだけ落とす。**`TrackImporter::NOISE` や別名の表に足すと、選曲の同一視まで動く。
     DIAMONDS = '◇♢'.freeze
+    # 盤によって表記が違う主題歌（正規化した後の鍵の一部 => 寄せる先・#788）。🔴 **曲名を特定できる長さで書く**
+    # （`夢見る` だけでは別の曲まで寄る）。⚠ 「夢見る奇跡たち」は誤記（→ `seed/track_corrections.yaml`）。cure-api の側は
+    # 2026-12-21 に直したが、カバー盤に残っている。
+    SPELLINGS = {
+      'ガンバランスdeダンス夢見る' => 'ガンバランスdeダンス夢みる',
+      'ワンダーウインターヤッター' => 'ワンダーウィンターヤッター',
+      'ムリムリありありinじゃあない' => 'ムリムリありありinじゃぁない',
+    }.freeze
 
     private
 
@@ -63,7 +71,9 @@ module Makoto
     end
 
     def theme_key(name)
-      return TrackImporter.dedupe_key(name).delete(DIAMONDS)
+      key = TrackImporter.dedupe_key(name).delete(DIAMONDS)
+      SPELLINGS.each {|from, to| key = key.sub(from, to)}
+      return key
     end
 
     def themes_index
