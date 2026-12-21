@@ -123,7 +123,7 @@ module Makoto
     # ゲストコーナーに置く曲。⚠ **ライブ用に入っていない vocal＝他の歌手の持ち歌。**
     #
     # ⚠⚠ **元ネタ（Song Party♪ vol.8）は各部にゲストコーナーを持つ。**MAKOTO では
-    # 「他キャラ・他アカウントの曲に触れる枠」にあたる（→ docs/makoto-persona.md の
+    # 「他キャラ・他アカウントの曲に触れる枠」にあたる（→ docs/makoto-persona-scope.md の
     # 「同業者として気にかける」register）。
     #
     # ⚠⚠ **プリキュア歌手の持ち歌に限る**（cure-api の `/singers`・50 名義）。絞らないと

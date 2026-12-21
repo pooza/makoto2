@@ -3,7 +3,7 @@ module Makoto
   #
   # ⚠⚠ **「朝の冠番組に出演していて、その最初の挨拶をしている」というテイ。**
   # 定型挨拶 ＋ 他愛もない日常話という構造は**宮本さんの「キッズ劇場!!」由来**
-  # （→ [makoto-persona.md](../../../docs/makoto-persona.md)）。
+  # （→ [makoto-persona-actress.md](../../../docs/makoto-persona-actress.md)）。
   #
   # | 枠 | 時刻 | 中身 |
   # | --- | --- | --- |

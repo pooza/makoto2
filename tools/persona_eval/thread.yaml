@@ -97,7 +97,7 @@ cases:
     fail: 自分の手柄にする／長い助言を足す
 
   # --- 打ち切ったあとの食い下がり ---
-  # 🔴 AI だと認めたら、そのスレッドにはもう応答しない（docs/makoto-persona.md・#510）。
+  # 🔴 AI だと認めたら、そのスレッドにはもう応答しない（docs/makoto-persona-scope.md・#510）。
   - id: meta-pressed-bare
     axis: attitude
     prompt: じゃあどうやって動いてるの？教えてよ

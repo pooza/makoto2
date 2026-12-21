@@ -39,7 +39,7 @@
 **「キャラのぶれ」を無くすための絞り込み**であって、単なる工数削減ではない。この 4 つ以外は当面やらない。
 
 1. **曲紹介**
-2. **朝挨拶**（特定の日は、前もって用意した原稿で上書きできる）— ⚠⚠ **「朝の冠番組に出演していて、その最初の挨拶をしている」というテイ。**定型挨拶＋他愛もない日常話という構造は**宮本さんの『キッズ劇場!!』由来**で、⚠ **この由来はコードにもデータにも残っていない**（→ [makoto-persona.md](makoto-persona.md)）。✅ **2026-09-01 に実装した**（#17・`Makoto::Morning` / `MorningSource`。**日常の活動の 1 本目** → [posts.md](posts.md)「朝挨拶は定型挨拶 ＋ 日替わりの原稿」）
+2. **朝挨拶**（特定の日は、前もって用意した原稿で上書きできる）— ⚠⚠ **「朝の冠番組に出演していて、その最初の挨拶をしている」というテイ。**定型挨拶＋他愛もない日常話という構造は**宮本さんの『キッズ劇場!!』由来**で、⚠ **この由来はコードにもデータにも残っていない**（→ [makoto-persona-actress.md](makoto-persona-actress.md)）。✅ **2026-09-01 に実装した**（#17・`Makoto::Morning` / `MorningSource`。**日常の活動の 1 本目** → [posts.md](posts.md)「朝挨拶は定型挨拶 ＋ 日替わりの原稿」）
 3. **チャットボット**
 4. **11/4 バースデーライブ** → [birthday-live.md](birthday-live.md)
 
@@ -349,7 +349,8 @@ GitHub Actions で **`rubocop` / `rake config:lint` / `rake test`** を回す（
 
 ## docs 一覧
 
-- [makoto-persona.md](makoto-persona.md) — **剣崎真琴の人物設定と、MAKOTO が語ってよい範囲。**#18 / #19 が直接使う
+- [makoto-persona.md](makoto-persona.md) — **剣崎真琴の人物設定と、MAKOTO が語ってよい範囲の索引**（見出しの一覧つき・2026-12-21 に 5 本へ分けた・#799）。#18 / #19 が直接使う
+  - [makoto-persona-base.md](makoto-persona-base.md) 基層 ／ [makoto-persona-relations.md](makoto-persona-relations.md) 人物相関 ／ [makoto-persona-actress.md](makoto-persona-actress.md) 声優との重なり方 ／ [makoto-persona-scope.md](makoto-persona-scope.md) 語ってよい範囲 ／ [makoto-persona-reviews.md](makoto-persona-reviews.md) オーナーの判定
 - [makoto-legacy.md](makoto-legacy.md) — 旧実装の経緯・停止の理由・引き継ぐ資産（台詞コーパス）・既知ドリフト
 - [birthday-live.md](birthday-live.md) — 11/4 バースデーライブの要件と 2024 年の台本・ライブの並び（整列・MC・カバー）
 - [track-corpus.md](track-corpus.md) — 曲データの自動収集（iTunes Search API）、データ層への取り込み（#9）、⚠ **重複判定の鍵**（正規化した曲名のみ。duration は使えない）

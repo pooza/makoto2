@@ -6,7 +6,7 @@
 # - `cond`: 条件（`モデル--台詞`）。省略は `opus--none`
 # - `verdict`: オーナーの判定（pass / fail）
 # - `minor`: true なら「外れ（または合格）だが軽微」。一致率は verdict のとおりに数える
-# - `note`: 判定の理由（オーナーの言葉を縮めたもの）。正本は docs/makoto-persona.md
+# - `note`: 判定の理由（オーナーの言葉を縮めたもの）。正本は docs/makoto-persona-reviews.md
 #
 # 🔴 足すのは、オーナーが判定を口にしたものだけ。判定役の判定を写さない。
 
