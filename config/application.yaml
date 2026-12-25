@@ -596,6 +596,8 @@ message:
     # 黙る理由を 1 回だけ伝える文（#20 のブロックリスト・#510 のペナルティ）。
     - chat_block_notice
     - chat_penalty_notice
+    # こちらから話しかけないでと頼まれたときの文（#782）。
+    - chat_leave_alone
     # 誕生日のお祝い（#31）。
     - birthday_precure
     - birthday_cast

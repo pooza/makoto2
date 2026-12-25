@@ -96,7 +96,7 @@ REPLY_SCHEMA = {
   'type': 'object',
   'properties': {
     'reply': {'type': 'string'},
-    'marks': {'type': 'array', 'items': {'type': 'string', 'enum': ['provoke', 'backstage', 'impersonate']}},
+    'marks': {'type': 'array', 'items': {'type': 'string', 'enum': ['provoke', 'backstage', 'impersonate', 'leave_alone']}},
   },
   'required': ['reply', 'marks'],
   'additionalProperties': False,

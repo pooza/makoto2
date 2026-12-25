@@ -6,7 +6,8 @@ module Makoto
   #
   # - 🔴 **書き手はフォロワーだけ・サーバーは問わない**（2026-12-20・オーナー）。⚠ **ホームはフォロワーと一致しない**
   #   （MAKOTO がフォローしている人と、そのブースト・返信が流れる）ので、必ず一覧（`FollowerRoster`）で確かめる
-  # - 🔴 **返事を止めている相手は落とす**（`chat block`・ペナルティ・返事の上限）→ `stopped`
+  # - 🔴 **返事を止めている相手**（`chat block`・ペナルティ・返事の上限）と、
+  #   「話しかけないで」と言った人（#782）は落とす → `stopped`
   # - 🔴 **`public` だけ** — ⚠⚠ フォローを返しているので**相手のフォロワー限定の投稿もホームに来る**。返すと、中身が
   #   「MAKOTO のフォロワー」という別の集合へ出る。⚠ 未収載は目立たせたくない投稿なので外す
   # - 🔴 **CW・センシティブ・添付・投票・引用・URL・ハッシュタグ・他人へのメンションが付いたものは落とす**。
@@ -141,10 +142,10 @@ module Makoto
     end
 
     # 🔴 **返事の上限に達している相手にも話しかけない** — 返事が LLM に届かないので、「話しかけないで」と頼めない
-    # （pooza/hadlar#40）。⚠ 「話しかけないで」と言った人は #782 でここに足す。
+    # （pooza/hadlar#40）。
     def default_stopped?(id)
       @repository ||= ChatRepository.new
-      return true if @repository.blocked(id)
+      return true if @repository.blocked(id) || @repository.opted_out(id)
       gate = ChatGate.new(repository: @repository)
       now = @clock.call
       return gate.penalized?(id, now) || gate.over_quota?(id, now)

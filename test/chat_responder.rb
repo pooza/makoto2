@@ -313,6 +313,55 @@ module Makoto
       assert_equal(['direct'], @service.posts.map {|post| post[:visibility]})
     end
 
+    # 🔴 **「話しかけないで」と頼まれたら載せ、決まった文で答える**（#782）。⚠ ペナルティではなく、返事は続ける。
+    def test_leave_alone_opts_out_with_the_notice
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      @model.reply = reply('わかりました。', ['leave_alone'])
+      subject = responder
+
+      assert_equal(:leave_alone, subject.handle(notification(id: '9', visibility: 'private')))
+      assert_equal('user1', @repository.opted_out('1')[:acct])
+      assert_nil(@repository.penalty('1'))
+      assert_false(@repository.closed_thread?('9', '1'))
+      @model.reply = reply('こんばんは。')
+
+      assert_equal(:respond, subject.handle(notification(id: '10')))
+      assert_equal(['@user1 こちらからは控えます。', '@user1 こんばんは。'], @service.posts.map {|post| post[:text]})
+      assert_equal(['private', 'unlisted'], @service.posts.map {|post| post[:visibility]})
+    end
+
+    # ⚠ **原稿が無ければ、LLM の返事を返す**（頼みを受け取ったことを、黙って済ませない）。
+    def test_leave_alone_without_a_script_uses_the_reply
+      @model.reply = reply('わかりました。', ['leave_alone'])
+
+      assert_equal(:leave_alone, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_equal(['@user1 わかりました。'], @service.posts.map {|post| post[:text]})
+    end
+
+    # 🔴 **返せなくても、頼みは記録する。**
+    def test_leave_alone_is_recorded_even_when_nothing_is_posted
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      calls = @model.calls
+      # ⚠ LLM を待つ間に締め切りを過ぎた形。
+      @gate.define_singleton_method(:late?) {|*| calls.any?}
+      @model.reply = reply('わかりました。', ['leave_alone'])
+
+      assert_equal(:late_in_window, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_empty(@service.posts)
+    end
+
+    # ⚠ 運営を名乗った相手には、頼みを記録しても何も返さない。
+    def test_leave_alone_with_impersonation_stays_silent
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      @model.reply = reply('', ['impersonate', 'leave_alone'])
+
+      assert_equal(:no_reply, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_equal(['direct'], @service.posts.map {|post| post[:visibility]})
+    end
+
     # 🔴 **ペナルティ中は 1 回だけ伝えて、あとは黙る**（2026-11-09・オーナー）。⚠ LLM は呼ばない。
     def test_a_penalized_account_is_told_once
       script('chat_penalty_notice', 'しばらくお返事はお休みします。', 'chat-penalty-notice-1')

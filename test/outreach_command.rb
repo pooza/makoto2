@@ -96,6 +96,26 @@ module Makoto
       assert_equal(examples.size, examples.uniq {|example| example['text']}.size)
     end
 
+    # #782。⚠ 載せたときの acct が変わっていても、ID で外せる。
+    def test_off_on_and_list
+      subject = OutreachCommand.new
+      subject.instance_variable_set(:@repository, ChatRepository.new(empty_db))
+      mastodon = Object.new
+      mastodon.define_singleton_method(:lookup_account) do |acct|
+        return ['alice', 'alice2'].include?(acct) ? {'id' => '10', 'acct' => 'alice'} : nil
+      end
+      subject.instance_variable_set(:@mastodon, mastodon)
+
+      assert_equal("(none)\n", capture {subject.list}.first)
+      assert_equal("off: @alice (id: 10)\n", capture {subject.off('alice')}.first)
+      assert_match(/^@alice since /, capture {subject.list}.first)
+      assert_true(capture {subject.off('alice')}.last)
+      assert_true(capture {subject.off('nobody')}.last)
+      assert_equal("on: @alice\n", capture {subject.on('alice2')}.first)
+      assert_true(capture {subject.on('alice')}.last)
+      assert_equal("(none)\n", capture {subject.list}.first)
+    end
+
     def statuses
       return ['1', '2', '3'].map do |id|
         {'id' => id, 'account' => {'acct' => 'alice'}, 'url' => "https://example.com/#{id}", 'content' => '本文'}
