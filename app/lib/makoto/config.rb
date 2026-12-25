@@ -68,11 +68,13 @@ module Makoto
     def duration_errors(values = self)
       found = DURATION_KEYS.filter_map do |key|
         next unless values.key?(key)
-        "#{key}: '#{values[key]}' is not a positive duration" unless positive_duration?(values[key])
+        # ⚠ **`[]` で読まない** — 値が空だと上流が例外を上げ、検査そのものが落ちる（#839）。
+        value = values.fetch(key)
+        "#{key}: '#{value}' is not a positive duration" unless positive_duration?(value)
       end
       DURATION_LIST_KEYS.each do |key|
         next unless values.key?(key)
-        list = values[key]
+        list = values.fetch(key)
         next found.push("#{key}: must be a non-empty list") unless list.is_a?(Array) && list.any?
         list.each_with_index do |value, i|
           next if positive_duration?(value)

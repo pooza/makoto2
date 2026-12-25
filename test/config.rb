@@ -52,6 +52,19 @@ module Makoto
       assert_equal(1, errors.count {|message| message.include?('#/chat/outreach/enabled')})
     end
 
+    # 🔴 **値が空でも、検査そのものは落ちない**（#839）。⚠⚠ 本物の設定で試す — 上流の `[]` は空の値で例外を上げるが、
+    # ふつうの Hash は nil を返すので、差し替えた値だけでは見つからなかった。
+    def test_blank_durations_are_reported_not_raised
+      (Config::DURATION_KEYS + Config::DURATION_LIST_KEYS).each do |key|
+        kept = config[key]
+        config[key] = nil
+
+        assert_equal(1, config.duration_errors.count {|message| message.start_with?("#{key}:")}, key)
+        assert_kind_of(Array, config.relation_errors)
+        config[key] = kept
+      end
+    end
+
     # 🔴 **値どうしの食い違いも検査で拾う**（#839）。⚠ 実際の設定は通る。
     def test_relation_errors
       assert_empty(config.relation_errors)
