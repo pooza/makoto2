@@ -167,6 +167,26 @@ module Makoto
       WebMock.disable_net_connect!
     end
 
+    # 🔴 **遅いが応答する相手でも、2 回目には引ける**（#819）。⚠ 1 回 0.7 秒 × 2 は締め切り（1 秒）に掛かるが、ID は覚えている。
+    def test_a_slow_server_is_read_on_the_second_try
+      json = {'Content-Type' => 'application/json'}
+      base = config['/mastodon/url']
+      stub_request(:get, "#{base}/api/v1/accounts/verify_credentials").to_return do
+        sleep(0.7)
+        {status: 200, headers: json, body: {id: '7'}.to_json}
+      end
+      stub_request(:get, %r{/api/v1/accounts/7/statuses\?}).to_return do
+        sleep(0.7)
+        {status: 200, headers: json, body: [status('曲を紹介しました', hours_ago: 1)].to_json}
+      end
+      memory = ChatMemory.new(record: false)
+      memory.define_singleton_method(:lookup_timeout) {1}
+      memory.define_singleton_method(:report_error) {|*, **| nil}
+
+      assert_empty(memory.recent_posts(NOW))
+      assert_equal(1, memory.recent_posts(NOW + 3600).size)
+    end
+
     # ⚠ 外の口は短く待ち、リトライしない（#680 の B1）。
     def test_the_default_service_waits_briefly
       http = ChatMemory.new.send(:service).http

@@ -110,6 +110,17 @@ module Makoto
       raise classify(e)
     end
 
+    # 自分のアカウントの ID。🔴 **引けたら覚える**（#819）— 自分の投稿を引くたびに要求が 2 回になり、1 回が平均 2.5 秒を
+    # 超えるほど遅いと、毎回 `ChatMemory` の締め切りに掛かって、いつまでも引けなかった。
+    # ⚠ 覚えるのはこのインスタンスだけ。**トークンやアカウントを変えるときは常駐を起こし直す**（設定は起動時に読む）ので、
+    # 古い ID は残らない。⚠ ID が無い応答は覚えない。
+    def own_id
+      return @own_id if @own_id
+      body = account
+      raise_unexpected(body.class.name) unless body.is_a?(Hash) && body['id'].present?
+      return @own_id = body['id'].to_s
+    end
+
     # acct からアカウントを引く（#20 の `makoto chat block`）。⚠ **見つからなければ nil。**
     # ⚠ 経路の設定に関わらず直で聞く（→ `#account`）。
     def lookup_account(acct)
@@ -216,7 +227,7 @@ module Makoto
     # ⚠ 経路の設定に関わらず直で聞く（→ `#account`）。
     # @return [Array<Hash>]
     def own_statuses(limit: 10)
-      id = URI.encode_www_form_component(account['id'].to_s)
+      id = URI.encode_www_form_component(own_id)
       query = URI.encode_www_form('exclude_replies' => 'true', 'exclude_reblogs' => 'true',
         'limit' => limit)
       response = http.get("/api/v1/accounts/#{id}/statuses?#{query}", {
@@ -472,7 +483,7 @@ module Makoto
     end
 
     def account_ids(kind, max_pages:)
-      id = URI.encode_www_form_component(account['id'].to_s)
+      id = URI.encode_www_form_component(own_id)
       path = "/api/v1/accounts/#{id}/#{kind}?limit=80"
       ids = []
       max_pages.times do

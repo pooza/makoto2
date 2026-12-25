@@ -115,12 +115,10 @@ module Makoto
 
     # 🔴 **実際の時間で締め切る**（#803）。`http.timeout` は 1 回の待ちごとで、応答しない相手への GET は `Net::HTTP` が
     # 自分で 1 回やり直すので、上限の 2 倍（10.1 秒・2026-12-21 実測）待っていた。
-    # ⚠ 例外のクラスは渡さず、外で包む（→ `ChatArticle#fetch`）。
+    # ⚠ 自分の ID は `MastodonService` が覚えるので、要求が 2 回になるのは最初だけ（#819）。
     def fetch_statuses
       limit = [setting('max_posts').to_i * 2, 40].min
-      return Timeout.timeout(lookup_timeout) {service.own_statuses(limit:)}
-    rescue Timeout::Error
-      raise Ginseng::GatewayError, DEADLINE_MESSAGE
+      return within_deadline(DEADLINE_MESSAGE) {service.own_statuses(limit:)}
     end
 
     # ログに残す理由。⚠ こちらで文を決めた締め切りだけ（ほかの例外の文には何が入るか分からない）。締め切りで切ると

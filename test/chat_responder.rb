@@ -229,6 +229,34 @@ module Makoto
       assert_equal([{role: 'user', content: 'こんにちは'}], @model.calls.first)
     end
 
+    # 🔴 **応答しない相手でも、祖先と自分の ID は実際の時間で締め切る**（#818）。⚠ 祖先は空で答え、自分の ID は例外。
+    def test_a_silent_server_is_cut_by_the_wall_clock
+      WebMock.allow_net_connect!
+      server = TCPServer.new('127.0.0.1', 0)
+      subject = ChatResponder.new(service: MastodonService.new("http://127.0.0.1:#{server.addr[1]}", 'dummy'))
+      subject.define_singleton_method(:lookup_timeout) {1}
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      assert_empty(subject.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}))
+      assert_raise_message('own id: deadline') {subject.send(:own_id)}
+      assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2.6)
+    ensure
+      server&.close
+      WebMock.disable_net_connect!
+    end
+
+    # 🔴 **引く口は短く待ち、投稿の口の待ちと再送は変えない**（#818）。
+    def test_the_lookup_service_is_separate_from_the_posting_one
+      subject = ChatResponder.new
+      lookup = subject.send(:lookup_service).http
+      posting = subject.send(:service).http
+
+      assert_equal([config['/chat/lookup/timeout'], 0], [lookup.timeout, lookup.retry_limit])
+      assert_equal([MastodonService.new.http.timeout, MastodonService.new.http.retry_limit],
+        [posting.timeout, posting.retry_limit])
+      assert_operator(posting.timeout, :>, lookup.timeout)
+    end
+
     # 🔴 **舞台裏を訊かれたら、そのスレッドは打ち切る**。⚠ **1 回目は印にしない**。
     def test_backstage_closes_the_thread_and_marks_only_the_second_time
       @model.reply = reply('このアカウントの真琴は、AI が演じています。', ['backstage'])

@@ -32,6 +32,7 @@ module Makoto
   # ⚠⚠ **本文をログに出さない**（相手の投稿も MAKOTO の返事も）。
   class ChatResponder
     include Package
+    include ChatContext
     include ChatOptOut
     include ChatOwnerNotice
     include ChatSkip
@@ -56,6 +57,8 @@ module Makoto
 
     def initialize(service: nil, model: nil, gate: nil, repository: nil, messages: nil)
       @service = service
+      # ⚠ テストの差し替えは、引く口（→ `ChatContext`）にも効かせる。
+      @lookup_service = service
       @model = model
       @gate = gate
       @repository = repository
@@ -237,16 +240,6 @@ module Makoto
       )
     end
 
-    # ⚠ **引けなければ空**（その 1 通だけで答える）。
-    def ancestors(status)
-      return [] unless status['in_reply_to_id']
-      return service.status_ancestors(status['id'])
-    rescue Ginseng::GatewayError, Ginseng::AuthError => e
-      logger.warn(chat: 'thread', message: 'ancestors unavailable', status_id: status['id'],
-        error_class: e.class.name)
-      return []
-    end
-
     def pick(type)
       bodies = messages_repository.by_type(type).map {|record| record[:body]}
       return bodies.empty? ? nil : bodies.sample
@@ -256,11 +249,6 @@ module Makoto
       logger.send(level, chat: 'respond', result: result, notification_id: notification['id'],
         acct: notification.dig('account', 'acct'), **fields)
       return result
-    end
-
-    def own_id
-      @own_id ||= service.account['id'].to_s
-      return @own_id
     end
 
     def service
