@@ -61,6 +61,25 @@ module Makoto
       assert_requested(:get, url)
     end
 
+    # 🔴 **自分の ID は 1 回だけ引く**（#819）。⚠ 投稿の側が落ちても覚えている。⚠ ID の無い応答は覚えない。
+    def test_own_id_is_remembered
+      base = config['/mastodon/url']
+      json = {'Content-Type' => 'application/json'}
+      verify = stub_request(:get, "#{base}/api/v1/accounts/verify_credentials").to_return(
+        {status: 200, headers: json, body: '{}'},
+        {status: 200, headers: json, body: {id: '7'}.to_json},
+      )
+      stub_request(:get, %r{/api/v1/accounts/7/statuses\?}).to_return(
+        {status: 422}, {status: 200, headers: json, body: [{id: '1'}].to_json}
+      )
+
+      assert_raise(Ginseng::GatewayError) {@service.own_statuses}
+      assert_raise(Ginseng::ValidateError) {@service.own_statuses}
+      assert_equal(1, @service.own_statuses.size)
+      assert_equal(1, @service.own_statuses.size)
+      assert_requested(verify, times: 2)
+    end
+
     def test_own_statuses_raises_on_a_bad_shape
       base = config['/mastodon/url']
       json = {'Content-Type' => 'application/json'}

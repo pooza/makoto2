@@ -50,7 +50,8 @@
 | `app/lib/makoto/chat_model.rb` / `chat_usage.rb` / `chat_thread.rb` | 返事を LLM に作らせる口と、費用の見積もり、渡す会話の組み立て。⚠ **呼ぶかどうかは決めず、投稿もしない** |
 | `app/lib/makoto/chat_memory.rb` / `chat_news.rb` / `chat_song_facts.rb` | 返事の前に渡す材料（最近の自分の投稿・ニュースの見出し・会話に出た曲の名義） |
 | `app/lib/makoto/chat_tools.rb` / `chat_cure_lists.rb` / `chat_precure.rb` / `chat_themes.rb` / `chat_tool_notes.rb` / `chat_article.rb` | 返事の途中でモデルが引く道具（#623）と、その中身（cure-api の一覧・プリキュア・曲の役割・調べきれなかったことの知らせ・記事の本文） |
-| `app/lib/makoto/chat_lookup.rb` | 返事の途中で引く外の口の待ち方（短く待ち、再送しない・#680） |
+| `app/lib/makoto/chat_context.rb` | 返事の前に Mastodon から引くもの（祖先・自分の ID）と、その締め切り（#818） |
+| `app/lib/makoto/chat_lookup.rb` | 返事の途中で引く外の口の待ち方（短く待ち、再送しない・実際の時間で締め切る・#680 / #803） |
 | `app/lib/makoto/impressions.rb` | 他の作品のプリキュアへの感想（#762）。原稿は `makoto-scripts` の `chat/impressions.yaml` |
 | `app/lib/makoto/service/cure_api_service.rb` | cure-api の口（`/singers`）。⚠ **落ちてもライブは止めないが、黙って素通しもしない** |
 | `app/lib/makoto/rehearsal_report.rb` / `rehearsal_presenter.rb` | リハーサルのログを後から集計する（#110）と、その本文を組む。🔴 **リリース手順 4 の合否そのもの**（`red?` → 終了コード）。⚠ **数える側と組み立てる側を分けてある**（🔴 **2026-09-19 に分けた** — **数える側が `Metrics/ClassLength` の上限ぴったりで、`red?` に 1 行足せなくなっていた**）。⚠⚠ **組み立て側は public な口だけを読む**ので、**数え方を変えても壊れない** |
