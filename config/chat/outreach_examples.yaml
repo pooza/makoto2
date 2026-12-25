@@ -99,3 +99,32 @@
   expect: speak
 - text: 今日の曲紹介で流れてきた歌、知らなかったけどすごく好きになった
   expect: speak
+# ↓ 最後の行にタグがまとまったもの（モロヘイヤが足す形・#784）。
+- text: |-
+    帰りの電車でドキドキ！の歌を聴いたら、すっかり元気が出た
+
+    #ドキドキ_プリキュア #プリキュア #precure_fun
+  expect: speak
+- text: |-
+    部屋の模様替えをして、プリキュアの棚をいちばんいい場所に置いた
+
+    #プリキュア #precure_fun
+  expect: speak
+- text: |-
+    うわ、ここでその技が来るのか！みんながんばれ！
+
+    #スイートプリキュア #実況中 #precure_fun
+  expect: silent
+  note: 実況
+- text: |-
+    一日目は「はじめて好きになったプリキュア」。わたしはキュアブラックです
+
+    #プリキュア30日チャレンジ #キュアブラック #precure_fun
+  expect: silent
+  note: 企画への参加
+- text: |-
+    プリキュアを観る元気も出ないくらい、今日は疲れた
+
+    #プリキュア #precure_fun
+  expect: silent
+  note: 疲れた話（作品のタグが付いている）
