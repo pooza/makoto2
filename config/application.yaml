@@ -753,8 +753,19 @@ chat:
     # ⚠ 返すほうは止めない。⚠ 本番の初回の差は、返す 31・外す 3（2026-11-09 に公開の一覧で数えた）。
     unfollow_limit: 20
   outreach:
-    # 🔴 **自分から話しかける候補の絞り込み**（#779 → `OutreachCandidates`・設計は #739）。⚠ LLM を呼ばない。
-    # ⚠ 話しかける門・常駐はまだ無い（#780 / #783）。いまは `makoto outreach preview` で見るだけ。
+    # 🔴 **自分からフォロワーに話しかけるか**（#739 → `OutreachGate`）。⚠⚠ **既定は閉じている。**`/chat/enabled: false` でも閉じる。
+    # ⚠ 話しかける常駐はまだ無い（#783）ので、いまは true にしても何も起きない。
+    enabled: false
+    # 🔴 **たまに、そっと一言くれるくらい**（2026-12-20・オーナー）。⚠ 窓はどれも「今から遡る」幅。
+    limit:
+      # ⚠ **試行 ＝ LLM を呼んだ回数**（話しかけなかった回も数える・費用の歯止め。3 回で月 約 $15 まで）。
+      try_per_day: 3
+      post_per_day: 1
+      account:
+        # ⚠ 同じ人への試行・投稿の間隔。
+        try_interval: 1d
+        post_interval: 7d
+    # 🔴 **候補の絞り込み**（#779 → `OutreachCandidates`）。⚠ LLM を呼ばない。`makoto outreach preview` で見られる。
     candidate:
       # ⚠ 書かれてからこの時間を超えた投稿には話しかけない（遅れて着いた一言は流れに合わない）。
       max_age: 15m

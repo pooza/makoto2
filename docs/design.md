@@ -232,3 +232,19 @@ map $http_x_mulukhiya $mulukhiya_backend {
   - ✅ **2026-11-08 にトークンを作り直す側へ決めた**（#18 で返信の祖先を引く `read:statuses` が要るため・オーナー）。スコープは `read:accounts read:notifications read:statuses read:follows write:statuses write:media write:follows` の 7 つ。🔴 **ステージング（dev25 → bydo）は 2026-11-08 に差し替え済み**・⚠ **本番（gomander → rubicon）は `1.0` のリリース直前に作り直す**（記録は chubo2 の infra-servers / infra-history）。⚠ `read:follows` が入ったので、門を `relationships` に戻すかは別に決める
 - ⚠ **フォロワーの一覧が一度も引けていなければ黙る**（「フォロワーでない」に倒すと、Mastodon の不調のたびにフォロワーへ「フォローしてくれたら」を返す）
 - ⚠ **決まった文の正本は makoto-scripts の `chat.yaml`**（オーナーのレビュー・type は `chat_ask_follow` / `chat_limit_notice` / `chat_owner_notice`、#20 から `chat_block_notice` / `chat_penalty_notice`）。🔴 **投稿する配線は #18 と一緒に入れた**（2026-11-08・`ChatResponder`）。⚠ **原稿が無ければ決まった文は黙る**（オーナーへの DM だけは、原稿が無くても平文で送る）
+
+### 🔴 自分から話しかける門（2026-12-25・#780・設計は #739）
+
+⚠ **返事の門とは別に持つ**（`OutreachGate`）。話しかけていない相手へ決まった文を送らないため、黙って可否だけを返す。
+
+| 歯止め | 初期値（`/chat/outreach/limit`） |
+| --- | --- |
+| 全体の試行（LLM を呼んだ回数・話しかけなかった回も数える） | 1 日 3 回 |
+| 全体の投稿 | 1 日 1 回 |
+| 同じ人への試行 | 1 日 1 回 |
+| 同じ人への投稿 | 1 週間 1 回 |
+
+- 🔴 **既定は閉じている**（`/chat/outreach/enabled: false`）。`/chat/enabled: false` でも閉じる
+- ⚠ **抽選はしない。**候補が複数なら人を一様に選び、その人の最新の 1 件にする（多く書く人に偏らせない）
+- 🔴 **一度試した投稿は二度と選ばない**（`chat_event.status_id` に覚えるので、再起動しても守る）
+- ⚠ 回数は返事の上限と分けて数える（`chat_event` の kind が違う）
