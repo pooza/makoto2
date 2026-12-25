@@ -53,6 +53,15 @@ module Makoto
       return strong.any? {|window| times.any? {|time| window.cover?(time)}}
     end
 
+    # 🔴 **どれかの時刻が、強さを問わずどれかの窓の中か**（#779・自分から話しかける側）。⚠ 定時の投稿は弱い窓では
+    # 止めないが、こちらは人の投稿へ個別に入っていくので、弱い窓でも控える（#739）。
+    # 🔴 **窓が 1 つでも読めなければ「中」と答える**（分からないときは話しかけない）。
+    def self.any_cover?(*times)
+      return all.any? {|window| window.error || times.any? {|time| window.cover?(time)}}
+    rescue Ginseng::ConfigError, TZInfo::InvalidTimezoneIdentifier
+      return true
+    end
+
     # ⚠ **検査できる弱い窓だけ。**壊れた弱い窓は `broken_weak` が拾う。
     def self.weak
       return all.select(&:weak?).reject(&:error)

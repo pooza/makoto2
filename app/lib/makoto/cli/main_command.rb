@@ -72,6 +72,9 @@ module Makoto
     desc 'chat SUBCOMMAND', 'チャットのモデレーション（#510）'
     subcommand 'chat', ChatCommand
 
+    desc 'outreach SUBCOMMAND', '自分から話しかける候補の下見（#739）'
+    subcommand 'outreach', OutreachCommand
+
     desc 'rehearsal SUBCOMMAND', 'リハーサルの結果の集計（#110）'
     subcommand 'rehearsal', RehearsalCommand
 
