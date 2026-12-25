@@ -158,7 +158,7 @@ module Makoto
             # 設定を変えて再起動していない日に、常駐と違う状態を言う。**
             sentry: Makoto.sentry_state.to_s,
             # ⚠ 自分から話しかける側も、常駐が起き上がったときの設定で言う（#783）。
-            outreach: OutreachWorker.mode.to_s,
+            outreach: OutreachWorker.state,
             travel: TimeTravel.active? ? TimeTravel.describe : nil,
           )
         end

@@ -87,6 +87,20 @@ module Makoto
       assert_empty(@repository.all_blocks)
     end
 
+    # 🔴 **Mastodon が落ちていても、例外をそのまま出さない**（#839）。
+    def test_block_and_unblock_when_mastodon_is_down
+      [:block, :unblock].each do |name|
+        subject = command
+        down = Object.new
+        down.define_singleton_method(:lookup_account) {|_| raise Ginseng::GatewayError, 'mastodon returned 503'}
+        subject.instance_variable_set(:@mastodon, down)
+        _, err, exited = run_command {subject.public_send(name, 'nobody')}
+
+        assert_true(exited)
+        assert_match(/調べられませんでした: .*503/, err)
+      end
+    end
+
     # 載せたときの acct で引けたら、Mastodon に問い合わせない。
     def test_unblock_by_the_stored_acct
       @repository.block('7', 'cure_sword')

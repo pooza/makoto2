@@ -40,6 +40,7 @@ module Makoto
   class Health
     include Package
     include HealthOutreach
+    include HealthDatabase
     # ⚠ 孤児の判定に使う argv の規則。⚠⚠ **常駐自身の `alive?` も同じものを見る**
     # （→ `ProcessIdentity`・#80 の黄 6）。
     include ProcessIdentity
@@ -218,7 +219,7 @@ module Makoto
       results.push(*posting_warnings) if alive?
       results.push(*sentry_warnings) if alive?
       results.push(*stream_warnings) if alive?
-      results.push(*chat_warnings) if alive?
+      results.push(*database_warnings, *chat_warnings) if alive?
       results.push(*thread_warnings) if alive?
       results.push(*follow_warnings) if alive?
       results.push(*skipped_warnings) if alive?
@@ -268,7 +269,7 @@ module Makoto
       # 🔴 **記憶（自分の投稿）が引けない**（#680 の B4）。⚠ その間は「いま」だけで答えている。
       # ⚠ 記憶を切っている間は出さない（引き直さないので痕跡が消えず、出たまま残っていた・v1.2.0 のリリース前レビューの黄）。
       # ⚠ 続けて `CHAT_MEMORY_FAILURE_LIMIT` 回引けなかったときだけ（1 回の取りこぼしで数時間残さない・#701）。
-      forgotten = Heartbeat.chat_memory_unavailable_since if config['/chat/memory/enabled'] == true
+      forgotten = Heartbeat.chat_memory_unavailable_since if config.on?('/chat/memory/enabled')
       if forgotten && Heartbeat.chat_memory_failures >= CHAT_MEMORY_FAILURE_LIMIT
         results.push("chat memory has been unavailable since #{forgotten.getlocal.iso8601}")
       end

@@ -72,7 +72,7 @@ module Makoto
 
     # 設定で応答を切っていないか。⚠ キーの有無は見ない（→ `.enabled?`）。
     def self.configured?
-      return Config.instance['/chat/enabled'] == true
+      return Config.instance.on?('/chat/enabled')
     end
 
     # 🔴 **返事をするか。**⚠ キーが無い・受信を切っているなら、受けても返さない（受信は続く）。

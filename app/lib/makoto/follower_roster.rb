@@ -17,6 +17,11 @@ module Makoto
   class FollowerRoster
     include Package
 
+    # 引き直しが続けて失敗しているとき、間隔の何倍まで前の一覧を信じるか（→ `include_recent?`）。
+    OUTDATED_RATIO = 3
+    # 一度も引けていないとき、`include_recent?` が次に引くまで置く間（秒）。
+    RETRY_WAIT = 60
+
     # @param fetcher [#call] `-> Array<String>`。⚠ テストが差し替える
     # @param clock [#call] `-> Time`。⚠ テストが差し替える
     # @param record [Boolean] 痕跡に書くか。⚠⚠ **常駐の一覧だけが書く**（#640）— CLI（別のプロセス）の一覧は
@@ -27,6 +32,8 @@ module Makoto
       @clock = clock || -> {Time.now}
       @ids = nil
       @loaded_at = nil
+      @fetched_at = nil
+      @failed_at = nil
       @mutex = Mutex.new
       @refreshing = Mutex.new
     end
@@ -37,10 +44,21 @@ module Makoto
     end
 
     def include?(account_id)
-      refresh if stale?
+      refresh_if_stale
       ids = @mutex.synchronize {@ids}
       raise Ginseng::GatewayError, 'followers: not loaded yet' unless ids
       return ids.include?(account_id.to_s)
+    end
+
+    # 🔴 **こちらから話しかける側の確かめ方**（#839 → `OutreachCandidates`）。⚠ 返事（`include?`）より厳しい:
+    #
+    # - 引き直しに失敗し続けて一覧が古すぎるなら例外 — フォローを外した人に話しかけない
+    # - 一度も引けていないなら、少し間を置くまで引き直さない — ⚠⚠ 候補の数だけ続けて引き直していた
+    def include_recent?(account_id)
+      raise Ginseng::GatewayError, 'followers: not loaded yet' if resting?
+      found = include?(account_id)
+      raise Ginseng::GatewayError, 'followers: outdated' if outdated?
+      return found
     end
 
     # フォローの通知を受けた。⚠ **まだ一度も引けていなければ何もしない**（引けたときに入っている）。
@@ -71,6 +89,12 @@ module Makoto
       return @refreshing.synchronize {refresh_once}
     end
 
+    # ⚠ **順番を待っている間にほかのスレッドが引き終えていたら、引かない**（#839）。
+    def refresh_if_stale
+      return unless stale?
+      return @refreshing.synchronize {refresh_once if stale?}
+    end
+
     def stale?
       loaded_at = @mutex.synchronize {@loaded_at}
       return true unless loaded_at
@@ -79,13 +103,24 @@ module Makoto
 
     private
 
+    def resting?
+      ids, failed_at = @mutex.synchronize {[@ids, @failed_at]}
+      return false if ids || failed_at.nil?
+      return @clock.call - failed_at < RETRY_WAIT
+    end
+
+    def outdated?
+      fetched_at = @mutex.synchronize {@fetched_at}
+      return @clock.call - fetched_at > interval * OUTDATED_RATIO
+    end
+
     def refresh_once
       @mutex.synchronize {@fetching = Set.new}
       ids = @fetcher.call.to_set(&:to_s)
       @mutex.synchronize do
         @ids = ids | @fetching
         @fetching = nil
-        @loaded_at = @clock.call
+        @loaded_at = @fetched_at = @clock.call
       end
       logger.info(chat: 'followers', count: ids.size)
       trace(:clear_followers_unloaded)
@@ -94,14 +129,19 @@ module Makoto
       # ⚠ 前の一覧があれば使い続ける。⚠⚠ **無ければ `include?` が例外にする**（→ クラスの冒頭）。
       logger.warn(chat: 'followers', message: 'could not refresh', error_class: e.class.name,
         error: e)
-      loaded = @mutex.synchronize do
+      # 🔴 **一度も引けていなければ痕跡に残す**（#611 → `makoto status`）。
+      trace(:record_followers_unloaded) unless mark_failed
+      return nil
+    end
+
+    # @return [Boolean] 前の一覧があるか
+    def mark_failed
+      return @mutex.synchronize do
         @fetching = nil
-        @loaded_at = @clock.call if @ids
+        @failed_at = @clock.call
+        @loaded_at = @failed_at if @ids
         !@ids.nil?
       end
-      # 🔴 **一度も引けていなければ痕跡に残す**（#611 → `makoto status`）。
-      trace(:record_followers_unloaded) unless loaded
-      return nil
     end
 
     # ⚠ **痕跡が書けなくても一覧は止めない**（観測のためのもの）。

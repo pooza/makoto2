@@ -192,7 +192,7 @@ module Makoto
     # 🔴 **いまと最近の自分の投稿は、キャッシュの印より後ろに足す**（#624 / #652 → `ChatMemory`）。
     # ⚠ 1 回の返事の中（道具の往復）では同じものを使う。
     def memory_blocks
-      return [] unless config['/chat/memory/enabled'] == true
+      return [] unless config.on?('/chat/memory/enabled')
       return [{type: 'text', text: memory.to_prompt}]
     end
 
@@ -218,7 +218,7 @@ module Makoto
     end
 
     def tools_enabled?
-      return config['/chat/tools/enabled'] == true
+      return config.on?('/chat/tools/enabled')
     end
 
     def max_rounds

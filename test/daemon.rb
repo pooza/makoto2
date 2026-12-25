@@ -812,6 +812,37 @@ module Makoto
       Scheduler.instance.thread_watch = nil
     end
 
+    # 🔴 **DB の版が古ければ、返事と話しかける側を起こさない**（#839）。⚠ 投稿は止めない・Sentry と `makoto status` に出す。
+    def test_an_old_database_stops_the_chat_only
+      reports = []
+      @daemon.define_singleton_method(:report_error) {|error, **_| reports.push(error.message)}
+      behind = Database.method(:behind)
+      Database.define_singleton_method(:behind) {|*| '9 < 11'}
+      @daemon.send(:check_database)
+
+      assert_equal(['database: schema is behind (9 < 11)'], reports)
+      assert_match(/behind at start \(9 < 11\)/, Health.new.send(:database_warnings).first)
+      config['/chat/enabled'] = true
+      config['/streaming/enabled'] = true
+      config['/anthropic/api_key'] = 'sk-ant-test'
+
+      assert_true(ChatResponder.enabled?)
+      assert_nil(@daemon.chat_responder)
+      outreach = Struct.new(:thread).new(nil)
+      outreach.define_singleton_method(:start) {raise 'started'}
+      @daemon.define_singleton_method(:outreach_worker) {outreach}
+      wire(@daemon, nil)
+      @daemon.singleton_class.send(:remove_method, :chat_responder)
+      Database.define_singleton_method(:behind) {|*| nil}
+      @daemon.send(:check_database)
+
+      assert_empty(Health.new.send(:database_warnings))
+      assert_kind_of(ChatResponder, @daemon.chat_responder)
+    ensure
+      Database.define_singleton_method(:behind, behind)
+      Scheduler.instance.thread_watch = nil
+    end
+
     def test_threads_are_wired_without_a_responder
       listener = wire(@daemon, nil)
 

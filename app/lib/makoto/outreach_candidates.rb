@@ -46,7 +46,7 @@ module Makoto
     # @param clock [#call, nil] ⚠ テストが差し替える
     def initialize(own_id:, followed_by: nil, stopped: nil, clock: nil)
       @own_id = own_id.to_s
-      @followed_by = followed_by || ->(id) {FollowerRoster.instance.include?(id)}
+      @followed_by = followed_by || ->(id) {FollowerRoster.instance.include_recent?(id)}
       @stopped = stopped || ->(id) {default_stopped?(id)}
       @clock = clock || -> {Time.now}
       @ignore_tags = tag_setting('ignore_tags')

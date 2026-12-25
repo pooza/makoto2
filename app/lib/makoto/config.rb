@@ -13,8 +13,22 @@ module Makoto
     #
     # ⚠ **設定を書き換えたら `reload` で捨てる。**
     def validation_errors
-      @validation_errors ||= errors.map {|message| sanitize_error(message)} + duration_errors
+      @validation_errors ||= errors.map {|message| sanitize_error(message)} +
+        duration_errors + relation_errors
       return @validation_errors
+    end
+
+    # スイッチが入っているか。🔴 **値が空なら閉じている**（#839）。⚠⚠ `enabled:` のように値を書かないと上流の `[]` は
+    # `ConfigError` を上げ、常駐が起き上がらなかった。⚠ 空の値は schema の検査（`validation_errors`）が言う。
+    # ⚠ **キーそのものが無いときは、これまでどおり例外**（パスの書き間違いを「閉じている」に化けさせない）。
+    def on?(key)
+      return false if blank_value?(key)
+      return self[key] == true
+    end
+
+    # キーはあるが、値が書いていないか。
+    def blank_value?(key)
+      return key?(key) && fetch(key).nil?
     end
 
     # 期間として読む設定（Fugit で秒に直す）。⚠ **新しく足したら、ここにも足す。**
@@ -68,6 +82,30 @@ module Makoto
       return found
     end
 
+    # 🔴 **話しかける側の、値どうしの食い違い**（#839）。⚠⚠ 1 つずつは正しいので、schema でも `duration_errors` でも
+    # 拾えず、候補が 1 件も通らないか、見る前に古くなる投稿が出る（どちらも黙って話しかけなくなる）。
+    # ⚠ 読めない値は見ない（ほかの検査が言う）。
+    #
+    # @param values [#key?, #[]] ⚠ テストが差し替える（平たいキーの Hash）
+    # @return [Array<String>]
+    def relation_errors(values = self)
+      found = []
+      interval, max_age = ['/chat/outreach/interval',
+        '/chat/outreach/candidate/max_age'].map do |key|
+        seconds_of(values.fetch(key, nil))
+      end
+      if interval && max_age && interval > max_age
+        found.push('/chat/outreach/interval: must not be longer than candidate/max_age')
+      end
+      min, max = ['min_length', 'max_length'].map do |name|
+        values.fetch("/chat/outreach/candidate/#{name}", nil)
+      end
+      if min.is_a?(Integer) && max.is_a?(Integer) && min > max
+        found.push('/chat/outreach/candidate/min_length: must not be greater than max_length')
+      end
+      return found
+    end
+
     # ginseng-upstream: no — 捨てるのはこのアプリが足した `validation_errors` のメモ
     def reload
       @validation_errors = nil
@@ -114,9 +152,13 @@ module Makoto
     private
 
     def positive_duration?(value)
-      return Fugit::Duration.parse(value.to_s)&.to_sec&.positive? || false
+      return seconds_of(value)&.positive? || false
+    end
+
+    def seconds_of(value)
+      return Fugit::Duration.parse(value.to_s)&.to_sec
     rescue ArgumentError
-      return false
+      return nil
     end
 
     # 🔴 **検査エラーは値そのものを本文に載せる** — ⚠ **json-schema がそうするのは
