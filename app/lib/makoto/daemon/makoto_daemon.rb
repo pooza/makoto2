@@ -146,7 +146,7 @@ module Makoto
 
     def mention_listener
       return @mention_listener ||=
-          MentionListener.new(handler: chat_responder, follower: follow_sync)
+               MentionListener.new(handler: chat_responder, follower: follow_sync)
     end
 
     # ⚠ **切ってあってもフォローの通知は受ける**（一覧に足す・#510）。スレッドは `start` が起こさない（#606）。
