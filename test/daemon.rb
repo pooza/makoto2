@@ -775,6 +775,43 @@ module Makoto
       Scheduler.instance.thread_watch = nil
     end
 
+    # 🔴 **話しかける側のスレッドも見張る**（#783）。⚠ 閉じていれば起きないので、上の 2 つには出ない。
+    def test_the_outreach_thread_is_watched
+      outreach = Struct.new(:thread) {def start = nil}
+        .new(Thread.new {nil}.tap {|t| t.name = 'makoto-outreach'}.tap(&:join))
+      @daemon.define_singleton_method(:outreach_worker) {outreach}
+      wire(@daemon, nil)
+
+      assert_include(Scheduler.instance.dead_threads, 'makoto-outreach')
+    ensure
+      Scheduler.instance.thread_watch = nil
+    end
+
+    # 🔴 **話しかける側を起こし、止めるときは畳む**（v1.6.0 のリリース前レビュー）。
+    def test_the_outreach_thread_is_started_and_stopped
+      calls = []
+      outreach = Struct.new(:thread).new(nil)
+      outreach.define_singleton_method(:start) {calls.push(:start)}
+      outreach.define_singleton_method(:stop) {calls.push(:stop)}
+      @daemon.define_singleton_method(:outreach_worker) {outreach}
+      wire(@daemon, nil)
+
+      assert_equal([:start], calls)
+      quiet = Object.new
+      quiet.define_singleton_method(:stop) {nil}
+      [:monitor_server, :mention_listener, :follow_sync].each do |name|
+        @daemon.define_singleton_method(name) {quiet}
+      end
+      # ⚠ ほかのテストも使う `Scheduler.instance` は、本当には止めない。
+      Scheduler.instance.define_singleton_method(:shutdown) {nil}
+      @daemon.stop
+
+      assert_equal([:start, :stop], calls)
+    ensure
+      Scheduler.instance.singleton_class.send(:remove_method, :shutdown)
+      Scheduler.instance.thread_watch = nil
+    end
+
     def test_threads_are_wired_without_a_responder
       listener = wire(@daemon, nil)
 

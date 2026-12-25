@@ -117,6 +117,32 @@ module Makoto
       end
     end
 
+    # 🔴 **場面の指示書は、共通の塊・記憶のさらに後ろ**（#781・返事とキャッシュを分け合う）。⚠ 印は捨てる。
+    def test_reaching_out_adds_the_scene_last
+      stub_model(reply: '{"reply":"いい夕焼けですね。","marks":["provoke"]}')
+      @model.respond(MESSAGES)
+      reply = @model.reach_out('夕焼けがきれいだった')
+      requests = []
+      assert_requested(:post, URL, times: 2) {|request| requests.push(JSON.parse(request.body))}
+      normal, scene = requests.last(2)
+
+      assert_equal('いい夕焼けですね。', reply.text)
+      assert_empty(reply.marks)
+      assert_equal(normal.except('messages', 'system'), scene.except('messages', 'system'))
+      assert_equal(normal['system'].size + 1, scene['system'].size)
+      assert_equal(normal['system'].first(2), scene['system'].first(2))
+      assert_match(/話しかけられていない場面/, scene['system'].last['text'])
+      assert_no_match(/<!--/, scene['system'].last['text'])
+      assert_nil(scene['system'].last['cache_control'])
+      assert_equal([{'role' => 'user', 'content' => "〔フォロワーの投稿〕\n夕焼けがきれいだった"}], scene['messages'])
+    end
+
+    def test_a_failed_reach_out_is_nil
+      stub_model(reply: 'not json')
+
+      assert_nil(@model.reach_out('夕焼けがきれいだった'))
+    end
+
     # ⚠ 空の返事は失敗ではない —「返事をしない」を選んだ（#510）。
     def test_an_empty_reply_is_silence_not_failure
       stub_model(reply: '{"reply":"","marks":["impersonate"]}')
@@ -124,6 +150,13 @@ module Makoto
 
       assert_true(reply.silent?)
       assert_equal(['impersonate'], reply.marks)
+    end
+
+    # 🔴 **大文字小文字が違っても、印を落とさない**（v1.6.0 のリリース前レビュー）。
+    def test_marks_are_case_insensitive
+      stub_model(reply: '{"reply":"はい。","marks":["Leave_alone","PROVOKE"]}')
+
+      assert_equal(['provoke', 'leave_alone'], @model.respond(MESSAGES).marks.sort_by {|mark| ChatModel::MARKS.index(mark)})
     end
 
     def test_unknown_marks_are_dropped

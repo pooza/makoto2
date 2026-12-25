@@ -11,8 +11,8 @@ module Makoto
         @ancestors = []
       end
 
-      def account
-        return {'id' => OWN}
+      def own_id
+        return OWN
       end
 
       def status_ancestors(_id)
@@ -229,6 +229,131 @@ module Makoto
       assert_equal([{role: 'user', content: 'こんにちは'}], @model.calls.first)
     end
 
+    # 🔴 **応答しない相手でも、祖先と自分の ID は実際の時間で締め切る**（#818）。⚠ 祖先は空で答え、自分の ID は例外。
+    def test_a_silent_server_is_cut_by_the_wall_clock
+      WebMock.allow_net_connect!
+      server = TCPServer.new('127.0.0.1', 0)
+      subject = ChatResponder.new(service: MastodonService.new("http://127.0.0.1:#{server.addr[1]}", 'dummy'))
+      subject.define_singleton_method(:lookup_timeout) {1}
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      assert_empty(subject.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}))
+      assert_raise_message('own id: deadline') {subject.send(:own_id)}
+      assert_operator(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2.6)
+    ensure
+      server&.close
+      WebMock.disable_net_connect!
+    end
+
+    # 🔴 **一瞬の不調（502 が 1 回）では、文脈も自分の ID も失わない**（v1.6.0 のリリース前レビュー）。⚠ 200 の HTML を ID と覚えない。
+    def test_a_blip_does_not_lose_the_context
+      config['/http/retry/seconds'] = 0
+      base = config['/mastodon/url']
+      json = {'Content-Type' => 'application/json'}
+      stub_request(:get, "#{base}/api/v1/statuses/9/context")
+        .to_return({status: 502}, {status: 200, headers: json, body: {ancestors: [{id: '1'}]}.to_json})
+      stub_request(:get, "#{base}/api/v1/accounts/verify_credentials").to_return(
+        {status: 200, headers: {'Content-Type' => 'text/html'}, body: '<html id="x">maintenance</html>'},
+        {status: 502}, {status: 200, headers: json, body: {id: OWN}.to_json}
+      )
+      subject = ChatResponder.new
+
+      assert_equal(1, subject.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}).size)
+      assert_raise(Ginseng::GatewayError) {subject.send(:own_id)}
+      assert_equal(OWN, subject.send(:own_id))
+    end
+
+    # ⚠ 応答の JSON が壊れていても、空で答える（例外にしない）。
+    def test_a_broken_context_is_empty
+      stub_request(:get, %r{/api/v1/statuses/9/context}).to_return(status: 200,
+        headers: {'Content-Type' => 'application/json'}, body: '{"ancestors":[{"content":"ひみつ" x')
+
+      assert_empty(ChatResponder.new.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}))
+    end
+
+    # 🔴 **自分の ID が引けるまで待ち、その間に来た 1 通を失わない**（v1.6.0 のリリース前レビュー）。⚠ Sentry へは 1 回だけ。
+    def test_the_thread_waits_for_the_own_id
+      tries = 0
+      reports = []
+      @service.define_singleton_method(:own_id) do
+        tries += 1
+        raise Ginseng::GatewayError, 'mastodon returned 503' if tries < 3
+        OWN
+      end
+      subject = responder
+      subject.define_singleton_method(:lookup_backoff) {0.01}
+      subject.define_singleton_method(:report_error) {|error, **_| reports.push(error)}
+      subject.start
+      subject.call(notification)
+      50.times {@service.posts.empty? ? sleep(0.05) : break}
+
+      assert_equal(1, @service.posts.size)
+      assert_equal(1, reports.size)
+    ensure
+      subject&.stop
+    end
+
+    def opt_out_request(text = 'もう自分から話しかけないでね', **)
+      found = notification(**)
+      found['status']['content'] = "<p>@makoto #{text}</p>"
+      return found
+    end
+
+    # 🔴 **打ち切った会話の中の「話しかけないで」も記録する**（v1.6.0 のリリース前レビュー）。⚠ 返事はしない。
+    def test_opt_out_is_kept_in_a_closed_thread
+      @repository.close_thread('9', '1', 'backstage')
+
+      assert_equal(:closed_thread, responder.handle(opt_out_request))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_empty(@service.posts)
+    end
+
+    # ⚠ モデルが失敗した・ペナルティ中・例外で落ちたときも。
+    def test_opt_out_is_kept_when_the_model_did_not_read_it
+      @model.reply = nil
+
+      assert_equal(:model_failed, responder.handle(opt_out_request(id: '20')))
+      assert_not_nil(@repository.opted_out('1'))
+      @repository.opt_in('1')
+      @repository.save_penalty('1', acct: 'user1', marks: 1, until_at: Time.now + 3600, marked_at: Time.now)
+      responder.handle(opt_out_request(id: '21'))
+
+      assert_not_nil(@repository.opted_out('1'))
+      @repository.opt_in('1')
+      @service.define_singleton_method(:own_id) {raise Ginseng::GatewayError, 'mastodon returned 503'}
+
+      assert_raise(Ginseng::GatewayError) {responder.handle(opt_out_request(id: '22'))}
+      assert_not_nil(@repository.opted_out('1'))
+    end
+
+    # ⚠ モデルが読んで印を付けなかったものは、言葉だけでは記録しない（「話しかけないでほしい人の気持ち」の話など）。
+    def test_words_alone_do_not_override_the_model
+      assert_equal(:respond, responder.handle(opt_out_request))
+      assert_nil(@repository.opted_out('1'))
+    end
+
+    def test_opt_out_words
+      ['そっちから話しかけないで', '話しかけてこないでください', '話しかけるのはやめて', '声をかけなくていいよ', '話しかけんな',
+        'そちらから声かけるのは控えてもらえると'].each do |text|
+        assert_match(ChatOptOut::OPT_OUT_PATTERN, text)
+      end
+      ['話しかけてくれてありがとう', '声をかけてもらえてうれしい', 'おはよう', '疲れたので休まないで働く'].each do |text|
+        assert_not_match(ChatOptOut::OPT_OUT_PATTERN, text)
+      end
+    end
+
+    # 🔴 **引く口は短く待ち、投稿の口の待ちと再送は変えない**（#818）。
+    def test_the_lookup_service_is_separate_from_the_posting_one
+      subject = ChatResponder.new
+      lookup = subject.send(:lookup_service).http
+      posting = subject.send(:service).http
+
+      assert_equal([config['/chat/lookup/timeout'], 2], [lookup.timeout, lookup.retry_limit])
+      assert_equal([MastodonService.new.http.timeout, MastodonService.new.http.retry_limit],
+        [posting.timeout, posting.retry_limit])
+      assert_operator(posting.timeout, :>, lookup.timeout)
+    end
+
     # 🔴 **舞台裏を訊かれたら、そのスレッドは打ち切る**。⚠ **1 回目は印にしない**。
     def test_backstage_closes_the_thread_and_marks_only_the_second_time
       @model.reply = reply('このアカウントの真琴は、AI が演じています。', ['backstage'])
@@ -310,6 +435,55 @@ module Makoto
       assert_equal(:no_reply, responder.handle(notification))
       assert_true(@repository.closed_thread?('9', '1'))
       assert_equal(1, @repository.penalty('1')[:marks])
+      assert_equal(['direct'], @service.posts.map {|post| post[:visibility]})
+    end
+
+    # 🔴 **「話しかけないで」と頼まれたら載せ、決まった文で答える**（#782）。⚠ ペナルティではなく、返事は続ける。
+    def test_leave_alone_opts_out_with_the_notice
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      @model.reply = reply('わかりました。', ['leave_alone'])
+      subject = responder
+
+      assert_equal(:leave_alone, subject.handle(notification(id: '9', visibility: 'private')))
+      assert_equal('user1', @repository.opted_out('1')[:acct])
+      assert_nil(@repository.penalty('1'))
+      assert_false(@repository.closed_thread?('9', '1'))
+      @model.reply = reply('こんばんは。')
+
+      assert_equal(:respond, subject.handle(notification(id: '10')))
+      assert_equal(['@user1 こちらからは控えます。', '@user1 こんばんは。'], @service.posts.map {|post| post[:text]})
+      assert_equal(['private', 'unlisted'], @service.posts.map {|post| post[:visibility]})
+    end
+
+    # ⚠ **原稿が無ければ、LLM の返事を返す**（頼みを受け取ったことを、黙って済ませない）。
+    def test_leave_alone_without_a_script_uses_the_reply
+      @model.reply = reply('わかりました。', ['leave_alone'])
+
+      assert_equal(:leave_alone, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_equal(['@user1 わかりました。'], @service.posts.map {|post| post[:text]})
+    end
+
+    # 🔴 **返せなくても、頼みは記録する。**
+    def test_leave_alone_is_recorded_even_when_nothing_is_posted
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      calls = @model.calls
+      # ⚠ LLM を待つ間に締め切りを過ぎた形。
+      @gate.define_singleton_method(:late?) {|*| calls.any?}
+      @model.reply = reply('わかりました。', ['leave_alone'])
+
+      assert_equal(:late_in_window, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_empty(@service.posts)
+    end
+
+    # ⚠ 運営を名乗った相手には、頼みを記録しても何も返さない。
+    def test_leave_alone_with_impersonation_stays_silent
+      script('chat_leave_alone', 'こちらからは控えます。', 'chat-leave-alone-1')
+      @model.reply = reply('', ['impersonate', 'leave_alone'])
+
+      assert_equal(:no_reply, responder.handle(notification))
+      assert_not_nil(@repository.opted_out('1'))
       assert_equal(['direct'], @service.posts.map {|post| post[:visibility]})
     end
 

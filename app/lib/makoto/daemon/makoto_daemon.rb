@@ -121,10 +121,8 @@ module Makoto
       # 次の tick が「死んだ」と見て、再起動のたびに Sentry へ誤報する（#639）。
       Scheduler.instance.thread_watch = nil
       monitor_server.stop
-      # ⚠ **受信のスレッドも畳む**（#29・孤児を残さない）。
-      mention_listener.stop
-      follow_sync.stop
-      chat_responder&.stop
+      # ⚠ **別スレッドも畳む**（#29・孤児を残さない）。⚠ 処理中の 1 通を待つ返事の側は最後。
+      [mention_listener, follow_sync, outreach_worker, chat_responder].each {|worker| worker&.stop}
       Scheduler.instance.shutdown
     end
 
@@ -135,14 +133,15 @@ module Makoto
       # 🔴 **繋がったら取りこぼしに追いつく**（#610）。⚠ 返事をしないなら追いつかない。
       mention_listener.catch_up = chat_responder && MentionCatchUp.new(handler: chat_responder)
       mention_listener.start
-      # ⚠ 名前はスレッド自身の名前（`makoto-chat` / `makoto-follow` / `makoto-stream`）。
-      workers = [chat_responder, follow_sync, mention_listener]
+      # 🔴 **自分から話しかける側も別スレッド**（#783）。⚠ 閉じていれば起こさない（既定は閉じている）。
+      outreach_worker.start
+      # ⚠ 名前はスレッド自身の名前（`makoto-chat` / `makoto-follow` / `makoto-stream` / `makoto-outreach`）。
+      workers = [chat_responder, follow_sync, mention_listener, outreach_worker]
       Scheduler.instance.thread_watch = -> {workers.filter_map {|w| w&.thread}.index_by(&:name)}
     end
 
     def monitor_server
-      @monitor_server ||= MonitorServer.new
-      return @monitor_server
+      return @monitor_server ||= MonitorServer.new
     end
 
     def mention_listener
@@ -152,15 +151,17 @@ module Makoto
 
     # ⚠ **切ってあってもフォローの通知は受ける**（一覧に足す・#510）。スレッドは `start` が起こさない（#606）。
     def follow_sync
-      @follow_sync ||= FollowSync.new
-      return @follow_sync
+      return @follow_sync ||= FollowSync.new
+    end
+
+    def outreach_worker
+      return @outreach_worker ||= OutreachWorker.new
     end
 
     # ⚠ **返事をしないなら nil**（受信はログに出すだけ・#29 の形）。
     def chat_responder
       return nil unless ChatResponder.enabled?
-      @chat_responder ||= ChatResponder.new
-      return @chat_responder
+      return @chat_responder ||= ChatResponder.new
     end
 
     # 常駐が回す投稿を並べる。

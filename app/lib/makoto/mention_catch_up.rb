@@ -91,6 +91,8 @@ module Makoto
       created_at = Time.parse(notification['created_at'].to_s)
       if @clock.call - created_at > age
         logger.info(stream: 'catch_up', result: 'stale', notification_id: notification['id'])
+        # 🔴 返事はしないが、「話しかけないで」だけは聞く（→ `ChatOptOut`）。
+        @handler.keep_opt_out(notification) if @handler.respond_to?(:keep_opt_out)
         return :stale
       end
       return @handler.call(notification, created_at) == true ? :queued : :dropped

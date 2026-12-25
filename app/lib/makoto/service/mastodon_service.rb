@@ -105,9 +105,20 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      return response.parsed_response
+      return parsed_response(response)
     rescue Ginseng::GatewayError => e
       raise classify(e)
+    end
+
+    # 自分のアカウントの ID。🔴 **引けたら覚える**（#819）— 自分の投稿を引くたびに要求が 2 回になり、1 回が平均 2.5 秒を
+    # 超えるほど遅いと、毎回 `ChatMemory` の締め切りに掛かって、いつまでも引けなかった。
+    # ⚠ 覚えるのはこのインスタンスだけ。**トークンやアカウントを変えるときは常駐を起こし直す**（設定は起動時に読む）ので、
+    # 古い ID は残らない。⚠ ID が無い応答は覚えない。
+    def own_id
+      return @own_id if @own_id
+      body = account
+      raise_unexpected(body.class.name) unless body.is_a?(Hash) && body['id'].present?
+      return @own_id = body['id'].to_s
     end
 
     # acct からアカウントを引く（#20 の `makoto chat block`）。⚠ **見つからなければ nil。**
@@ -119,7 +130,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       return body.is_a?(Hash) && body['id'] ? body : nil
     rescue Ginseng::GatewayError => e
       return nil if e.source_status == 404
@@ -182,7 +193,7 @@ module Makoto
           host_validator: ->(host) {host == http.base_uri.host},
           follow_redirects: true,
         })
-        body = response.parsed_response
+        body = parsed_response(response)
         raise_unexpected(body.class.name) unless body.is_a?(Array)
         body.grep(Hash)
       end
@@ -203,7 +214,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       mentions = body.select {|entry| entry.is_a?(Hash) && entry['type'] == 'mention'}
       return mentions.sort_by {|entry| entry['id'].to_i}
@@ -216,7 +227,7 @@ module Makoto
     # ⚠ 経路の設定に関わらず直で聞く（→ `#account`）。
     # @return [Array<Hash>]
     def own_statuses(limit: 10)
-      id = URI.encode_www_form_component(account['id'].to_s)
+      id = URI.encode_www_form_component(own_id)
       query = URI.encode_www_form('exclude_replies' => 'true', 'exclude_reblogs' => 'true',
         'limit' => limit)
       response = http.get("/api/v1/accounts/#{id}/statuses?#{query}", {
@@ -224,7 +235,25 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
+      raise_unexpected(body.class.name) unless body.is_a?(Array)
+      return body.grep(Hash)
+    rescue Ginseng::GatewayError => e
+      raise classify(e)
+    end
+
+    # ホームのタイムラインの新しい側（#779・自分から話しかける候補 → `OutreachCandidates`）。⚠ **新しい順。**
+    # ⚠ `read:statuses` が要る。⚠ 進行位置は持たない（毎回「新しい側 `limit` 件」を見るだけ・取りこぼしは無害）。
+    # ⚠ 経路の設定に関わらず直で聞く（→ `#account`）。
+    # @return [Array<Hash>]
+    def home_timeline(limit: 40)
+      query = URI.encode_www_form('limit' => limit)
+      response = http.get("/api/v1/timelines/home?#{query}", {
+        headers: direct_headers,
+        host_validator: ->(host) {host == http.base_uri.host},
+        follow_redirects: true,
+      })
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       return body.grep(Hash)
     rescue Ginseng::GatewayError => e
@@ -242,7 +271,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Hash) && body['ancestors'].is_a?(Array)
       return body['ancestors']
     rescue Ginseng::GatewayError => e
@@ -317,7 +346,7 @@ module Makoto
     # ⚠ 聞けなければ `Ginseng::GatewayError` のまま上げる（分類は呼んだ側の `classify`）。
     def instance
       response = http.get(INSTANCE_PATH, {headers: {'X-Mulukhiya' => package_class.full_name}})
-      return response.parsed_response
+      return parsed_response(response)
     end
 
     # 🔴 **モロヘイヤが足した分**（#351）。⚠ **応答の `content` が「足された後の本文」**
@@ -433,6 +462,9 @@ module Makoto
     # `response.parsed_response` を 1 回呼ぶだけのメソッド**なので、**取りこぼす
     # 例外のほうが害が大きい。**
     #
+    # 🔴 **読む口（GET）もここを通す**（v1.6.0 のリリース前レビュー）。⚠⚠ パーサの例外の文は入力の抜粋を含むので、ホームや会話の
+    # 応答が壊れていると、フォロワー限定の投稿の断片がログと Sentry に出ていた。
+    #
     # ⚠ **握り潰さない** — 🔴 **例外のクラスを `type` に出す**ので、**ログには
     # `String` ではなく `JSON::ParserError` と残る。**
     def parsed_response(response)
@@ -454,7 +486,7 @@ module Makoto
     end
 
     def account_ids(kind, max_pages:)
-      id = URI.encode_www_form_component(account['id'].to_s)
+      id = URI.encode_www_form_component(own_id)
       path = "/api/v1/accounts/#{id}/#{kind}?limit=80"
       ids = []
       max_pages.times do
@@ -473,7 +505,7 @@ module Makoto
         headers: direct_headers,
         host_validator: ->(host) {host == http.base_uri.host},
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Hash)
       return body
     rescue Ginseng::GatewayError => e
@@ -487,7 +519,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       ids = body.filter_map {|follower| follower['id']&.to_s if follower.is_a?(Hash)}
       return ids, next_page(response.headers['link'])

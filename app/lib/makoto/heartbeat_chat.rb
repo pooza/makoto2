@@ -92,6 +92,34 @@ module Makoto
       return parse_time(stored[:chat_memory_unavailable_since])
     end
 
+    # 🔴 **自分から話しかける側の見回りが、続けて落ちていること**（v1.6.0 のリリース前レビュー）。⚠ 1 回回れば消える。
+    # ⚠⚠ もともと 1 日 0〜1 回しか話しかけないので、痕跡が無いと「候補が無い」と「壊れている」を見分けられない。
+    # @return [Integer] 続けて落ちた回数
+    def record_outreach_failure(now: nil)
+      update do |record|
+        record.merge(
+          outreach_failures: record[:outreach_failures].to_i + 1,
+          outreach_failed_since: record[:outreach_failed_since] || (now || Time.now).getutc.iso8601,
+        )
+      end
+      return outreach_failures
+    end
+
+    # ⚠ **書いてあるときだけ書き直す。**
+    def clear_outreach_failures
+      keys = [:outreach_failures, :outreach_failed_since]
+      return nil unless keys.any? {|key| stored.key?(key)}
+      return update {|record| record.except(*keys)}
+    end
+
+    def outreach_failures
+      return stored[:outreach_failures].to_i
+    end
+
+    def outreach_failed_since
+      return parse_time(stored[:outreach_failed_since])
+    end
+
     # 🔴 **外すフォローが歯止めを超えて止まっていること**（#614）。⚠ 歯止めの内に戻るか、人が通したら消える。
     def record_follow_over_limit(count, limit, now: nil)
       return update do |record|

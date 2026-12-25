@@ -39,6 +39,21 @@
 
 ✅ **実例**（2026-08-20）: **#100（429 で `Retry-After` を見ない）を `pooza/ginseng-core#525` として上流へ出した。**⚠ **#95（`return` の多行チェイン）は上流に既に判断があった**ので**makoto2 側はクローズ**（→ 下記「lint の設定」）。
 
+### ✅ 追随した（2026-12-25・#827）— core 7.4.2 → 7.5.1
+
+| 変わったこと | makoto2 に当たるか |
+| --- | --- |
+| core 7.5.1（security）: 設定や、設定を抱えたオブジェクトをログに渡すと、資格情報が平文で出ていた → 型の名前だけを出す | 渡す行は無い（`app` / `bin` / `lib` の `logger` の呼び出しを見直した・2026-12-25）。`test/logger.rb` に見張りを足した |
+| core 7.5.1: `config.to_json` が型の名前を返す | 使っていない。`makoto config` は `secure_dump` の Hash を `to_yaml` で出すので変わらない |
+| core 7.5.1: `/` で始まり、最後の部分が伏せる名前のキー（`/oauth/token` など）は項目ごと落ちる | この形のキーでログを出す行は無い |
+| core 7.5.0（security）: URL をキーにした Hash の、キーの中の資格情報を伏せる | URL をキーにする行は無い |
+| core 7.5.0: `NaN`・循環した Hash などを渡しても、例外を呼び出し側へ上げない | `SentryScrubber` も同じ `mask` を通るので、伏せ字で落ちてイベントごと捨てる形が減る |
+
+- ⚠ **まだ伏せないもの**（上流 `pooza/ginseng-core#808`）: `config.to_h`・`config.inspect`・`Set`・`Struct`・任意のオブジェクトの中身。文字列にするか、要る項目だけを Hash にして渡す
+- ✅ `bundle update --conservative` で動いたのは `ginseng-core` だけ
+- ✅ 下見（`live setlist --date=2027-11-04 --mc --body --limit=160`・`morning preview --date=2027-01-05`・`birthday preview --date=2027-11-04`）と `makoto config` が前後で一致。伏せ字を 11 種の行で比べ、変わったのは上の表の 5 種だけ
+- ✅ 1532 tests / 0 failures・rubocop 0・`config:lint` OK・bundler-audit 0
+
 ### ✅ 追随した（2026-12-21・#793）— core 7.2.2 → 7.4.2・fediverse 10.0.2 → 10.0.5
 
 | 変わったこと | makoto2 に当たるか |

@@ -86,6 +86,19 @@ module Makoto
       assert_equal([:silent, :global_limit], [decision.action, decision.reason])
     end
 
+    # #779。⚠ 相手ごとと全体の、どちらかに達したら true。
+    def test_over_quota
+      assert_false(gate.over_quota?('1', now))
+      config['/chat/limit/account/hour'] = 3
+      respond_times(3)
+
+      assert_true(gate.over_quota?('1', now))
+      assert_false(gate.over_quota?('2', now))
+      config['/chat/limit/global/day'] = 3
+
+      assert_true(gate.over_quota?('2', now))
+    end
+
     # 🔴 **印の回数でペナルティを延ばす**（1 日 → 3 日 → 7 日・尽きたら最後のもの）。
     def test_penalty_grows_with_marks
       untils = Array.new(4) do |i|

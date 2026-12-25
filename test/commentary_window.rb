@@ -127,6 +127,29 @@ module Makoto
       assert_raise(Ginseng::ConfigError) {window('strength' => 'medium').strong?}
     end
 
+    # #779。⚠ 強さを問わない（夜実況は毎日 20:00〜20:30 の弱い窓）。
+    def test_any_cover
+      day = Time.new(2026, 12, 24, 15, 0, 0, '+09:00')
+      night = Time.new(2026, 12, 24, 20, 10, 0, '+09:00')
+
+      assert_false(CommentaryWindow.any_cover?(day))
+      assert_true(CommentaryWindow.any_cover?(night))
+      assert_true(CommentaryWindow.any_cover?(day, night))
+      assert_false(CommentaryWindow.any_cover?(Time.new(2026, 12, 24, 20, 30, 0, '+09:00')))
+    end
+
+    # 🔴 **読めない窓があれば「中」と答える**（話しかけない側に倒す）。
+    def test_any_cover_fails_closed
+      day = Time.new(2026, 12, 24, 15, 0, 0, '+09:00')
+      broken = {'name' => 'x', 'start' => '25:00', 'finish' => '26:00', 'strength' => 'weak'}
+      config['/commentary/windows'] = [broken]
+
+      assert_true(CommentaryWindow.any_cover?(day))
+      config['/commentary/windows'] = []
+
+      assert_true(CommentaryWindow.any_cover?(day))
+    end
+
     # 🔴 **窓が 1 つも無ければ落とす**（空だとどの枠も通る）。
     def test_rejects_no_windows
       config['/commentary/windows'] = []

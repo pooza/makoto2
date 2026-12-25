@@ -553,7 +553,7 @@ package:
     - tkoishi@b-shock.co.jp
   license: MIT
   url: https://github.com/pooza/makoto2
-  version: 1.5.3
+  version: 1.6.0
 message:
   # 記念日。⚠⚠ **旧データの `birthday` 23 件は `month` / `day` が全行 NULL で、
   # 「11/4 に出す」判定は日付列ではなく type の側で行われていた。**その日付の正本が
@@ -596,6 +596,8 @@ message:
     # 黙る理由を 1 回だけ伝える文（#20 のブロックリスト・#510 のペナルティ）。
     - chat_block_notice
     - chat_penalty_notice
+    # こちらから話しかけないでと頼まれたときの文（#782）。
+    - chat_leave_alone
     # 誕生日のお祝い（#31）。
     - birthday_precure
     - birthday_cast
@@ -752,6 +754,39 @@ chat:
     # 🔴 **1 回の突き合わせで外す数の上限。**超えたら 1 人も外さずにエラーにする（一覧が欠けたときの事故を防ぐ）。
     # ⚠ 返すほうは止めない。⚠ 本番の初回の差は、返す 31・外す 3（2026-11-09 に公開の一覧で数えた）。
     unfollow_limit: 20
+  outreach:
+    # 🔴 **自分からフォロワーに話しかけるか**（#739 → `OutreachGate`）。⚠⚠ **既定は閉じている。**`/chat/enabled: false` でも閉じる。
+    # ⚠ 書き換えたら再起動。いまの状態は `makoto status` の `outreach` の行。
+    enabled: false
+    # 🔴 **下書きモード**（#783 → `OutreachWorker`）: 投稿せず、相手の投稿の URL と一言をオーナーへ DM する。⚠⚠ **既定は true** —
+    # 開けても、まず下書き。⚠ 下書きも下の上限・間隔に数える（本番と同じ頻度で見るため）。
+    draft: true
+    # ⚠ ホームを見に行く間隔。⚠ `candidate/max_age` より短くする（長いと、間に書かれた投稿を見落とす）。
+    interval: 10m
+    # 🔴 **たまに、そっと一言くれるくらい**（2026-12-20・オーナー）。⚠ 窓はどれも「今から遡る」幅。
+    limit:
+      # ⚠ **試行 ＝ LLM を呼んだ回数**（話しかけなかった回も数える・費用の歯止め。3 回で月 約 $15 まで）。
+      try_per_day: 3
+      post_per_day: 1
+      account:
+        # ⚠ 同じ人への試行・投稿の間隔。
+        try_interval: 1d
+        post_interval: 7d
+    # 🔴 **候補の絞り込み**（#779 → `OutreachCandidates`）。⚠ LLM を呼ばない。`makoto outreach preview` で見られる。
+    candidate:
+      # ⚠ 書かれてからこの時間を超えた投稿には話しかけない（遅れて着いた一言は流れに合わない）。
+      max_age: 15m
+      # ⚠ 本文の字数（タグ・宛先を除いた平文）。
+      min_length: 8
+      max_length: 300
+      # 🔴 **この語を含むタグは、どこに付いていても落とす**（実況の印・`#実況中` なども・大文字小文字は区別しない）。⚠ 実況の窓の外の実況にも割り込まない。
+      block_tags:
+        - 実況
+        - エア番組
+      # 本文の中にあっても数えないタグ（サーバーの既定のタグ）。⚠ 最後の行にまとまったタグは、もともと数えない
+      # （モロヘイヤが足すもの → `OutreachCandidates`）。これは、本文と同じ行の終わりに付いている投稿のため。
+      ignore_tags:
+        - precure_fun
   # 🔴 **悪戯の印の回数でペナルティを延ばす**（n 回目の印は n 番目。尽きたら最後のもの）。
   penalty:
     - 1d

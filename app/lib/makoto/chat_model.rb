@@ -40,8 +40,8 @@ module Makoto
     include Package
     include ChatUsage
 
-    # 悪戯の印（#510）。⚠ `config/chat/reply_format.md` の一覧と揃える。
-    MARKS = ['provoke', 'backstage', 'impersonate'].freeze
+    # 印（悪戯の 3 つ・#510 と、「話しかけないで」の頼み・#782）。⚠ `config/chat/reply_format.md` の一覧と揃える。
+    MARKS = ['provoke', 'backstage', 'impersonate', 'leave_alone'].freeze
 
     SCHEMA = {
       type: 'object',
@@ -54,6 +54,9 @@ module Makoto
     }.freeze
 
     PROMPT_FILES = ['config/chat/persona.md', 'config/chat/reply_format.md'].freeze
+    # 🔴 **自分から話しかける場面の指示書**（#781 → `#reach_out`）。⚠⚠ **いちばん最後の塊として足す** — 返事と共通の塊・
+    # 道具・モデル・出力の形を変えないので、返事とキャッシュを分け合える（変えると毎回書き込みの値になる）。
+    OUTREACH_FILE = 'config/chat/outreach.md'.freeze
 
     Reply = Data.define(:text, :marks, :usage) do
       # 「返事をしない」を選んだ（空の返事）。⚠ 失敗ではない。
@@ -91,10 +94,11 @@ module Makoto
     end
 
     # @param messages [Array<Hash>] `{role:, content:}` の並び。⚠ **最後は相手の投稿（`user`）**
+    # @param scene [Hash, nil] 最後に足す、場面の指示書の塊（→ `#reach_out`）
     # @return [Reply, nil] ⚠ **失敗したら nil**（→ クラスの冒頭）
-    def respond(messages)
+    def respond(messages, scene: nil)
       # ⚠ 1 回の返事の中（道具の往復）では同じものを渡す。
-      system = system_blocks + memory_blocks + song_blocks(messages)
+      system = system_blocks + memory_blocks + song_blocks(messages) + [scene].compact
       @usage = {}
       reply = converse(messages.dup, system)
       Heartbeat.clear_chat_failures if @record
@@ -115,6 +119,15 @@ module Makoto
         status: e.respond_to?(:status) ? e.status : nil, **spent, error: e)
       report_error(e, chat: 'model')
       return nil
+    end
+
+    # 目に留まった投稿に、こちらから一言かけるか（#781）。⚠ **空の返事 ＝ 話しかけない。**⚠ 失敗したら nil（`#respond` と同じ）。
+    # 🔴 **印は捨てる** — 相手は話しかけていないので、ひとりごとの中身でペナルティを付けない。
+    # @param text [String] 相手の投稿の平文
+    # @return [Reply, nil]
+    def reach_out(text)
+      reply = respond([{role: 'user', content: "〔フォロワーの投稿〕\n#{text}"}], scene: outreach_block)
+      return reply&.with(marks: [])
     end
 
     # @param system [Array<Hash>] 指示書・台帳と、その後ろの記憶など（→ `#respond`）。⚠ 前の返事のものを持ち越さない
@@ -141,10 +154,7 @@ module Makoto
     # 🔴 **最後の塊にキャッシュの印を付ける**（→ クラスの冒頭）。
     def system_blocks
       return @system_blocks if @system_blocks
-      blocks = PROMPT_FILES.map do |path|
-        text = File.read(File.join(Environment.dir, path))
-        {type: 'text', text: text.gsub(/<!--.*?-->\s*/m, '').strip}
-      end
+      blocks = PROMPT_FILES.map {|path| prompt_block(path)}
       # 🔴 **足した設定の台帳を本人の記憶として渡す**（#526）。⚠ 無ければ渡さない（→ `Ledger`）。
       ledger = (@ledger || Ledger.new).to_prompt
       blocks.push({type: 'text', text: ledger}) if ledger
@@ -154,6 +164,16 @@ module Makoto
     end
 
     private
+
+    def prompt_block(path)
+      text = File.read(File.join(Environment.dir, path))
+      return {type: 'text', text: text.gsub(/<!--.*?-->\s*/m, '').strip}
+    end
+
+    # ⚠ **起動時に一度だけ読む**（書き換えたら再起動）。⚠ **キャッシュの印を付けない**（→ `OUTREACH_FILE`）。
+    def outreach_block
+      return @outreach_block ||= prompt_block(OUTREACH_FILE)
+    end
 
     # 道具を呼ばれたら引いて返し、もう一度呼ぶ（→ クラスの冒頭）。
     def converse(messages, system)
@@ -253,13 +273,22 @@ module Makoto
       end
       body = response.content.find {|block| block.type == :text}&.text
       data = JSON.parse(body.to_s)
-      reply = Reply.new(text: data['reply'].to_s, marks: Array(data['marks']) & MARKS, usage: usage)
+      reply = Reply.new(text: data['reply'].to_s, marks: marks_of(data), usage: usage)
       logger.info(chat: 'model', length: reply.text.length, marks: reply.marks, **usage,
         cost: cost(usage))
       return reply
     rescue JSON::ParserError, NoMethodError => e
       # ⚠⚠ **例外の文を渡さない** — `JSON::ParserError` は入力の抜粋（返事の本文）を含む。
       return failed(response, usage, message: 'unreadable reply', error_class: e.class.name)
+    end
+
+    # 🔴 **大文字小文字を区別しない**（v1.6.0 のリリース前レビュー）。⚠ Opus 5.5 以前は、enum の値でも大文字小文字を保証しない
+    # （公式の Structured outputs の docs）。区別すると、印が黙って消える。⚠ 知らない値は捨てて、数だけログに残す。
+    def marks_of(data)
+      marks = Array(data['marks']).map {|mark| mark.to_s.downcase}.uniq
+      unknown = marks - MARKS
+      logger.warn(chat: 'model', message: 'unknown marks', count: unknown.size) if unknown.any?
+      return marks & MARKS
     end
 
     def failed(response, usage, **fields)

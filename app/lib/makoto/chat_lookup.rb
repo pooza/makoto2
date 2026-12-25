@@ -16,9 +16,18 @@ module Makoto
     end
 
     # ⚠ `http.timeout` に渡しただけでは、この秒数で切れない（`Net::HTTP` が GET を 1 回やり直す・#803）。
-    # 🔴 **外の口を足すときは、実際の時間でも締め切る**（`Timeout.timeout` → `ChatMemory#fetch_statuses`）。
+    # 🔴 **外の口を足すときは、実際の時間でも締め切る**（→ `within_deadline`）。
     def lookup_timeout
       return config['/chat/lookup/timeout'].to_i
+    end
+
+    # 🔴 **ブロック全部を、実際の時間で締め切る**（#803 / #818）。
+    # ⚠ 例外のクラスは `Timeout.timeout` に渡さず、外で包む（→ `ChatArticle#fetch`）。
+    # @param message [String] 締め切ったときの例外の文（ログの `reason` に出せるよう、こちらで決めた文だけ）
+    def within_deadline(message, &)
+      return Timeout.timeout(lookup_timeout, &)
+    rescue Timeout::Error
+      raise Ginseng::GatewayError, message
     end
 
     # 引けなかったときから `/chat/lookup/backoff` のあいだか。

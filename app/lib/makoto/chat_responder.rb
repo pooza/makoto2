@@ -17,6 +17,7 @@ module Makoto
   # | `provoke`（言わせようとした） | 続ける | ⚠ **1 回目は付けない**（下記） |
   # | `backstage`（舞台裏を訊いた） | 🔴 **打ち切る** | ⚠ **1 回目は付けない**（下記） |
   # | `impersonate`（運営を名乗った） | 打ち切る | 付ける（🔴 しばらく無視する ＝ ペナルティ） |
+  # | `leave_alone`（こちらから話しかけないでと頼んだ・#782） | 続ける | 付けない（→ `ChatOptOut`） |
   #
   # 🔴 **`provoke` と `backstage` は、`/chat/grace/window` の中の 2 回目から付ける**（種類ごとに数える）。
   # ⚠ 小さな子が素朴に訊く・言葉遊びをすることもある（しりとりの「おしっこ」など・2026-11-08 オーナー）。
@@ -31,6 +32,8 @@ module Makoto
   # ⚠⚠ **本文をログに出さない**（相手の投稿も MAKOTO の返事も）。
   class ChatResponder
     include Package
+    include ChatContext
+    include ChatOptOut
     include ChatOwnerNotice
     include ChatSkip
 
@@ -54,6 +57,8 @@ module Makoto
 
     def initialize(service: nil, model: nil, gate: nil, repository: nil, messages: nil)
       @service = service
+      # ⚠ テストの差し替えは、引く口（→ `ChatContext`）にも効かせる。
+      @lookup_service = service
       @model = model
       @gate = gate
       @repository = repository
@@ -78,6 +83,7 @@ module Makoto
     def start
       @thread ||= Thread.new do
         Thread.current.name = 'makoto-chat'
+        wait_for_own_id
         while (item = @queue.pop)
           handle_safely(*item)
         end
@@ -111,12 +117,28 @@ module Makoto
       end
       return true if queued
       logger.warn(chat: 'queue', message: 'dropped', notification_id: notification['id'])
+      keep_opt_out(notification)
       return false
     end
 
     # 1 通を処理する（⚠ テストはこちらを直に呼ぶ）。
     # @return [Symbol] 何をしたか（ログと同じ）
     def handle(notification, received_at = Time.now)
+      result = process(notification, received_at)
+      return result
+    ensure
+      # 🔴 **モデルが読まなかった 1 通でも、「話しかけないで」は聞く**（→ `ChatOptOut`）。⚠ 例外で落ちたときも。
+      keep_opt_out(notification) unless HEARD_RESULTS.include?(result)
+    end
+
+    # @param visibility [String] 渡した投稿のうち最も狭い公開範囲（→ `ChatThread#visibility`・#613）
+    def reply_visibility(visibility)
+      return REPLY_VISIBILITY.fetch(visibility.to_s, 'direct')
+    end
+
+    private
+
+    def process(notification, received_at)
       status = notification['status']
       account = notification['account']
       return done(:unreadable, notification) unless status.is_a?(Hash) && account.is_a?(Hash)
@@ -130,13 +152,6 @@ module Makoto
       return done(:late_in_window, notification) if gate.late?(received_at)
       return respond(account, status, decision, notification, received_at)
     end
-
-    # @param visibility [String] 渡した投稿のうち最も狭い公開範囲（→ `ChatThread#visibility`・#613）
-    def reply_visibility(visibility)
-      return REPLY_VISIBILITY.fetch(visibility.to_s, 'direct')
-    end
-
-    private
 
     # 🔴 **処理し終えた通知の ID を残す**（#610 → `MentionCatchUp`）。⚠⚠ **落ちたときも残す**（PR #633 の Codex の
     # P2）— 残さないと、再起動のあと追いついた同じ通知で LLM をもう一度呼び、回数も重ねて数える。
@@ -177,6 +192,7 @@ module Makoto
       gate.record(account, decision)
       return done(:model_failed, notification) unless reply
       handle_marks(account, status, thread, reply.marks)
+      return opt_out(reply, thread, notification, received_at) if reply.marks.include?(OPT_OUT_MARK)
       return done(:no_reply, notification, marks: reply.marks) if reply.silent?
       return done(:late_in_window, notification, marks: reply.marks) if gate.late?(received_at)
       post_reply(account, status, reply.text, thread)
@@ -234,16 +250,6 @@ module Makoto
       )
     end
 
-    # ⚠ **引けなければ空**（その 1 通だけで答える）。
-    def ancestors(status)
-      return [] unless status['in_reply_to_id']
-      return service.status_ancestors(status['id'])
-    rescue Ginseng::GatewayError, Ginseng::AuthError => e
-      logger.warn(chat: 'thread', message: 'ancestors unavailable', status_id: status['id'],
-        error_class: e.class.name)
-      return []
-    end
-
     def pick(type)
       bodies = messages_repository.by_type(type).map {|record| record[:body]}
       return bodies.empty? ? nil : bodies.sample
@@ -253,11 +259,6 @@ module Makoto
       logger.send(level, chat: 'respond', result: result, notification_id: notification['id'],
         acct: notification.dig('account', 'acct'), **fields)
       return result
-    end
-
-    def own_id
-      @own_id ||= service.account['id'].to_s
-      return @own_id
     end
 
     def service

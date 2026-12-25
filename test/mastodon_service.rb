@@ -16,6 +16,22 @@ module Makoto
       assert_equal(['11', '12'], @service.mentions_since('10').map {|n| n['id']})
     end
 
+    def test_home_timeline
+      url = "#{config['/mastodon/url']}/api/v1/timelines/home?limit=5"
+      stub_request(:get, url).to_return(status: 200, headers: {'Content-Type' => 'application/json'},
+        body: [{id: '2'}, 'x', {id: '1'}].to_json)
+
+      assert_equal(['2', '1'], @service.home_timeline(limit: 5).map {|status| status['id']})
+      assert_requested(:get, url, headers: {'X-Mulukhiya' => Package.full_name})
+    end
+
+    def test_home_timeline_raises_on_a_bad_shape
+      stub_request(:get, %r{/api/v1/timelines/home\?})
+        .to_return(status: 200, headers: {'Content-Type' => 'application/json'}, body: '{}')
+
+      assert_raise(Ginseng::GatewayError) {@service.home_timeline}
+    end
+
     def test_status_ancestors
       url = "#{config['/mastodon/url']}/api/v1/statuses/9/context"
       body = {ancestors: [{id: '1'}, {id: '2'}], descendants: []}.to_json
@@ -43,6 +59,34 @@ module Makoto
 
       assert_equal(['2', '1'], @service.own_statuses(limit: 12).map {|status| status['id']})
       assert_requested(:get, url)
+    end
+
+    # 🔴 **壊れた JSON の例外に、投稿の断片を載せない**（v1.6.0 のリリース前レビュー）。
+    def test_a_broken_timeline_does_not_leak_the_text
+      stub_request(:get, %r{/api/v1/timelines/home}).to_return(status: 200,
+        headers: {'Content-Type' => 'application/json'}, body: '[{"visibility":"private","content":"ひみつの話" x}]')
+      error = assert_raise(Ginseng::GatewayError) {@service.home_timeline}
+
+      assert_not_match(/ひみつ/, error.message)
+    end
+
+    # 🔴 **自分の ID は 1 回だけ引く**（#819）。⚠ 投稿の側が落ちても覚えている。⚠ ID の無い応答は覚えない。
+    def test_own_id_is_remembered
+      base = config['/mastodon/url']
+      json = {'Content-Type' => 'application/json'}
+      verify = stub_request(:get, "#{base}/api/v1/accounts/verify_credentials").to_return(
+        {status: 200, headers: json, body: '{}'},
+        {status: 200, headers: json, body: {id: '7'}.to_json},
+      )
+      stub_request(:get, %r{/api/v1/accounts/7/statuses\?}).to_return(
+        {status: 422}, {status: 200, headers: json, body: [{id: '1'}].to_json}
+      )
+
+      assert_raise(Ginseng::GatewayError) {@service.own_statuses}
+      assert_raise(Ginseng::ValidateError) {@service.own_statuses}
+      assert_equal(1, @service.own_statuses.size)
+      assert_equal(1, @service.own_statuses.size)
+      assert_requested(verify, times: 2)
     end
 
     def test_own_statuses_raises_on_a_bad_shape

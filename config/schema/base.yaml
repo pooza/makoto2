@@ -697,6 +697,70 @@ properties:
         required:
           - enabled
           - max_rounds
+      # 自分から話しかける門（#780・→ `OutreachGate`）と候補の絞り込み（#779・→ `OutreachCandidates`）。
+      outreach:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          draft:
+            type: boolean
+          interval:
+            type: string
+          limit:
+            type: object
+            properties:
+              try_per_day:
+                type: integer
+                minimum: 1
+              post_per_day:
+                type: integer
+                minimum: 1
+              account:
+                type: object
+                properties:
+                  try_interval:
+                    type: string
+                  post_interval:
+                    type: string
+                required:
+                  - try_interval
+                  - post_interval
+            required:
+              - try_per_day
+              - post_per_day
+              - account
+          candidate:
+            type: object
+            properties:
+              max_age:
+                type: string
+              min_length:
+                type: integer
+                minimum: 1
+              max_length:
+                type: integer
+                minimum: 1
+              block_tags:
+                type: array
+                items:
+                  type: string
+              ignore_tags:
+                type: array
+                items:
+                  type: string
+            required:
+              - max_age
+              - min_length
+              - max_length
+              - block_tags
+              - ignore_tags
+        required:
+          - enabled
+          - draft
+          - interval
+          - limit
+          - candidate
       # 返事を作る LLM（#18・→ `ChatModel`）。
       model:
         type: object
@@ -770,6 +834,7 @@ properties:
       - news
       - lookup
       - tools
+      - outreach
   # LLM の API キー（#18）。⚠ **秘密情報なので config/local.yaml にだけ書く。**⚠ **無ければチャットボットは
   # 応答しない**（受信は続く → `ChatModel.enabled?`）ので必須にしない。
   anthropic:

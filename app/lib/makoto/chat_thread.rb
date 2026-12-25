@@ -87,6 +87,15 @@ module Makoto
       return text.to_s.gsub(/@(?=[[:word:]])/, '＠')
     end
 
+    # 🔴 **DM に載せる投稿の URL**（v1.6.0 のリリース前レビュー）。⚠⚠ 他サーバーの投稿の `url` は相手が決めた文字列で、
+    # ` @だれか@example.com` を混ぜられると、オーナー宛ての DM がその人にも届く。⚠ 空白や制御文字があれば載せない。
+    # `/@user` の `@` だけは残す（Mastodon は `/` の後ろをメンションにしない）。
+    def self.safe_url(status)
+      url = (status['url'] || status['uri']).to_s
+      return "（投稿 ID #{status['id']}）" unless url.match?(%r{\Ahttps?://[^[:space:][:cntrl:]]+\z}i)
+      return url.gsub(%r{(?<!/)@}, '%40')
+    end
+
     def self.text_of(status)
       html = status['content'].to_s
       html = html.gsub(%r{<br\s*/?>}i, "\n").gsub(%r{</p>\s*<p[^>]*>}i, "\n\n")
