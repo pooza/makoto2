@@ -143,6 +143,20 @@ module Makoto
       end
     end
 
+    # 🔴 **設定そのものや、設定を抱えたものを渡しても、中身を出さない**（#827・上流 `pooza/ginseng-core#806`）。
+    # ⚠ v7.4.2 までは設定がまるごと出ていた。渡す行は今は無いが、足した日に漏れないように見張る。
+    def test_the_config_is_never_dumped
+      config['/anthropic/api_key'] = 'SECRET'
+      holder = Struct.new(:config).new(config)
+
+      [{config: config}, {nested: [{config: config}]}, {holder: holder}].each do |payload|
+        entry = logger.create_entry(payload)
+
+        assert_not_include(entry, 'SECRET')
+        assert_not_include(entry, 'environment')
+      end
+    end
+
     # ⚠ 入れ子の中の秘密も落とす。
     def test_nested_secrets_are_dropped
       payload = {
