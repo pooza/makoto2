@@ -99,6 +99,12 @@ module Makoto
       })
     end
 
+    # 全体か、相手ごとの返事の上限に達しているか（#779 → `OutreachCandidates`）。
+    def over_quota?(account_id, now = Time.now)
+      return true if global_count(now) >= limit('/chat/limit/global/day')
+      return over_limit?(account_id, now)
+    end
+
     def penalized?(account_id, now = Time.now)
       until_at = repository.penalty(account_id)&.dig(:until_at)
       return false unless until_at

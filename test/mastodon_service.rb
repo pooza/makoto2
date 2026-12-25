@@ -16,6 +16,22 @@ module Makoto
       assert_equal(['11', '12'], @service.mentions_since('10').map {|n| n['id']})
     end
 
+    def test_home_timeline
+      url = "#{config['/mastodon/url']}/api/v1/timelines/home?limit=5"
+      stub_request(:get, url).to_return(status: 200, headers: {'Content-Type' => 'application/json'},
+        body: [{id: '2'}, 'x', {id: '1'}].to_json)
+
+      assert_equal(['2', '1'], @service.home_timeline(limit: 5).map {|status| status['id']})
+      assert_requested(:get, url, headers: {'X-Mulukhiya' => Package.full_name})
+    end
+
+    def test_home_timeline_raises_on_a_bad_shape
+      stub_request(:get, %r{/api/v1/timelines/home\?})
+        .to_return(status: 200, headers: {'Content-Type' => 'application/json'}, body: '{}')
+
+      assert_raise(Ginseng::GatewayError) {@service.home_timeline}
+    end
+
     def test_status_ancestors
       url = "#{config['/mastodon/url']}/api/v1/statuses/9/context"
       body = {ancestors: [{id: '1'}, {id: '2'}], descendants: []}.to_json

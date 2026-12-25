@@ -697,6 +697,32 @@ properties:
         required:
           - enabled
           - max_rounds
+      # 自分から話しかける候補の絞り込み（#779・→ `OutreachCandidates`）。
+      outreach:
+        type: object
+        properties:
+          candidate:
+            type: object
+            properties:
+              max_age:
+                type: string
+              min_length:
+                type: integer
+                minimum: 1
+              max_length:
+                type: integer
+                minimum: 1
+              ignore_tags:
+                type: array
+                items:
+                  type: string
+            required:
+              - max_age
+              - min_length
+              - max_length
+              - ignore_tags
+        required:
+          - candidate
       # 返事を作る LLM（#18・→ `ChatModel`）。
       model:
         type: object
