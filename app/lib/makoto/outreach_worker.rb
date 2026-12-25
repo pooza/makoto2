@@ -79,12 +79,14 @@ module Makoto
       closed = gate.closed_reason
       return done(:closed, reason: closed) if closed
       reasons = service.home_timeline.to_h {|status| [status, candidates.reason(status)]}
-      Heartbeat.clear_outreach_failures
       passed = reasons.select {|_, reason| reason.nil?}.keys
       status = gate.pick(passed)
       # ⚠ 何で落ちたかの件数を残す（本番のホームで、どれだけ候補が出るかを後から見る・#784）。
-      return done(:none, passed: passed.size, dropped: reasons.values.compact.tally) unless status
-      return reach_out(status)
+      result = reach_out(status) if status
+      result ||= done(:none, passed: passed.size, dropped: reasons.values.compact.tally)
+      # 🔴 **最後まで回れてから消す**（PR #840 の Codex の P2）。⚠ ホームを読めた時点で消すと、その後で落ち続けても 1 回のままになる。
+      Heartbeat.clear_outreach_failures
+      return result
     rescue => e
       logger.error(outreach: 'patrol', error: e)
       failed(e)

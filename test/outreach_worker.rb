@@ -109,6 +109,20 @@ module Makoto
       Heartbeat.clear_outreach_failures
     end
 
+    # 🔴 **ホームを読めた後で落ち続けても、数え続ける**（PR #840 の Codex の P2）。
+    def test_failures_after_the_timeline_are_counted
+      Heartbeat.clear_outreach_failures
+      subject = worker
+      reports = []
+      subject.define_singleton_method(:report_error) {|error, **_| reports.push(error)}
+      @gate.define_singleton_method(:pick) {|_| raise Sequel::DatabaseError, 'locked'}
+      3.times {subject.patrol}
+
+      assert_equal([3, 1], [Heartbeat.outreach_failures, reports.size])
+    ensure
+      Heartbeat.clear_outreach_failures
+    end
+
     # 🔴 **下書きの DM が、細工した URL で第三者に届かない**（v1.6.0 のリリース前レビュー）。
     def test_a_crafted_url_does_not_mention_anyone
       config['/chat/outreach/draft'] = true
