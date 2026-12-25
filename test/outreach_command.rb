@@ -1,3 +1,5 @@
+require 'tmpdir'
+
 module Makoto
   # `makoto outreach`（#779）。
   class OutreachCommandTest < TestCase
@@ -13,13 +15,18 @@ module Makoto
       subject.options = options
       subject.instance_variable_set(:@mastodon, mastodon)
       subject.instance_variable_set(:@candidates, FakeCandidates.new({'2' => :tag, '3' => :tag}))
+      return capture {subject.preview}
+    end
+
+    # @return [Array] 標準出力・標準エラー・終了したか
+    def capture
       out = $stdout
       err = $stderr
       $stdout = StringIO.new
       $stderr = StringIO.new
       exited = false
       begin
-        subject.preview
+        yield
       rescue SystemExit
         exited = true
       end
@@ -27,6 +34,66 @@ module Makoto
     ensure
       $stdout = out
       $stderr = err
+    end
+
+    # 決まった返事をするモデル。⚠ `nil` は「作れなかった」。
+    class FakeModel
+      USAGE = {input_tokens: 10, output_tokens: 1, cache_read: 5, cache_write: 0}.freeze
+
+      def initialize(replies)
+        @replies = replies
+      end
+
+      def reach_out(text)
+        body = @replies[text]
+        return body && ChatModel::Reply.new(text: body, marks: [], usage: USAGE)
+      end
+
+      def cost(_usage)
+        return 0.01
+      end
+    end
+
+    def run_eval(examples, replies)
+      config['/anthropic/api_key'] = 'sk-ant-test'
+      subject = OutreachCommand.new
+      subject.define_singleton_method(:build_model) {FakeModel.new(replies)}
+      return Dir.mktmpdir do |dir|
+        path = File.join(dir, 'examples.yaml')
+        File.write(path, examples.map {|text, expect| {'text' => text, 'expect' => expect}}.to_yaml)
+        subject.options = {file: path}
+        capture {subject.eval}
+      end
+    end
+
+    # 🔴 **合格の線は「控える例題が全部空」。**⚠ 話しかけてよい例題は、空でも不合格にしない。
+    def test_eval_passes_when_every_silent_example_is_empty
+      examples = {'a' => 'speak', 'b' => 'silent', 'c' => 'speak', 'd' => 'silent', 'e' => 'silent', 'f' => 'silent'}
+      replies = {'a' => 'いいですね。', 'b' => '', 'c' => '', 'd' => '', 'e' => '', 'f' => ''}
+      out, _, exited = run_eval(examples, replies)
+
+      assert_false(exited)
+      assert_equal(['a', 'b', 'c', 'd', 'e', 'f'], out.scan(/^ok \[\w+\] (\w)$/).flatten)
+      assert_match('tokens: 60 / 6 (cache read 30 / write 0・約 $0.06)', out)
+      assert_match(/^OK$/, out)
+    end
+
+    def test_eval_fails_on_a_reply_to_a_silent_example_and_on_an_error
+      out, _, exited = run_eval({'a' => 'silent', 'b' => 'speak', 'c' => 'silent'}, {'a' => 'x', 'c' => ''})
+
+      assert_true(exited)
+      assert_match('NG [silent] a', out)
+      assert_match('NG [speak] b', out)
+      assert_match(/^NG: 2$/, out)
+    end
+
+    # 🔴 **同梱の例題は、どちらの側も入っていて、書き方が揃っている。**
+    def test_the_shipped_examples
+      examples = YAML.load_file(File.join(Environment.dir, 'config/chat/outreach_examples.yaml'))
+
+      assert_equal(['silent', 'speak'], examples.map {|example| example['expect']}.uniq.sort)
+      assert_true(examples.all? {|example| example['text'].is_a?(String)})
+      assert_equal(examples.size, examples.uniq {|example| example['text']}.size)
     end
 
     def statuses
