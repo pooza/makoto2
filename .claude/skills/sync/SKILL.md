@@ -103,6 +103,7 @@ grep -A4 'ginseng-' Gemfile.lock | grep -E 'remote|revision|tag'   # ピンの�
 
 見るのは 4 つ: ①**上流から届いた依頼**（makoto2 の open Issue のうち上流由来のもの・マイルストーンが空のまま放置されていないか）②**こちらから出した依頼の状態**（⚠⚠ `waiting:pr` が付いていたら止まっているのはこちら）③**ピンのずれ**（`Gemfile.lock` の `tag:` が上流の最新からどれだけ離れているか）④**規約の正本が動いていないか**（`ginseng-style` の `docs/workflow.md` / `ruby.md` / `writing.md`。⚠ `.rubocop.yml` は `inherit_gem` なので、上げた日に lint の判定が変わる）。
 
+- **Ruby 4.1 に上げる条件（#825・2026-12-25）** — `.claude/skills/sync/scripts/ruby.sh` を回す（読むだけ）。🔴 **全部 ✅ になったら、着手できると報告する**（急がないが塩漬けにしない・オーナー）。#825 を閉じたら、この行は消す
 - 🔴 **`ginseng-*` には専任のエージェントがいる。こちらは催促までで止め、マージしない**
 - → 経緯と分担: `docs/ginseng.md`「`ginseng-*` との往復」
 
