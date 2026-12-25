@@ -35,7 +35,12 @@ for name in sqlite3 nokogiri; do
 done
 
 for name in ginseng-core ginseng-fediverse; do
-  if ! yaml=$(gh api "repos/pooza/$name/contents/.github/workflows/test.yml" -H 'Accept: application/vnd.github.raw'); then
+  # 🔴 ワークフローと CI の結果は同じコミットで見る（4.1 を足した直後に、4.0 だけの古い成功を拾わない）。
+  if ! sha=$(gh api "repos/pooza/$name/commits/main" --jq .sha); then
+    fail "$name"
+    continue
+  fi
+  if ! yaml=$(gh api "repos/pooza/$name/contents/.github/workflows/test.yml?ref=$sha" -H 'Accept: application/vnd.github.raw'); then
     fail "$name"
     continue
   fi
@@ -43,11 +48,11 @@ for name in ginseng-core ginseng-fediverse; do
     echo "⚠ $name の CI に $series がまだ無い"
     continue
   fi
-  if ! run=$(gh run list --repo "pooza/$name" --workflow test.yml --branch main --status completed --limit 1 \
-    --json conclusion --jq '.[0].conclusion // "なし"'); then
+  if ! run=$(gh run list --repo "pooza/$name" --workflow test.yml --commit "$sha" --limit 1 \
+    --json status,conclusion --jq '.[0] | if . == null then "なし" elif .status == "completed" then .conclusion else .status end'); then
     fail "$name の CI の結果"
     continue
   fi
-  if [ "$run" = success ]; then echo "✅ $name の CI は $series を含めて緑"; else echo "⚠ $name の CI は $series を含むが、直近の結果は $run"; fi
+  if [ "$run" = success ]; then echo "✅ $name の CI は $series を含めて緑"; else echo "⚠ $name の CI は $series を含むが、main の先頭（${sha:0:7}）の結果は $run"; fi
 done
 exit $status
