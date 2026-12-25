@@ -248,3 +248,6 @@ map $http_x_mulukhiya $mulukhiya_backend {
 - ⚠ **抽選はしない。**候補が複数なら人を一様に選び、その人の最新の 1 件にする（多く書く人に偏らせない）
 - 🔴 **一度試した投稿は二度と選ばない**（`chat_event.status_id` に覚えるので、再起動しても守る）
 - ⚠ 回数は返事の上限と分けて数える（`chat_event` の kind が違う）
+- 🔴 **「そちらから話しかけないで」と返事で頼んだ人には、以後こちらから話しかけない**（#782・`ChatOptOut`）。返事と一緒に受ける印 `leave_alone` で見分け、決まった文（type `chat_leave_alone`・正本は makoto-scripts の `chat.yaml`）で答える。⚠ **返事は続ける**・ペナルティではない
+  - ⚠ 原稿が無ければ LLM の返事をそのまま返す。⚠ 返せなくても（実況の窓の締め切りなど）、記録は先に済ませる
+  - 戻すのはオーナーだけ: `makoto outreach on ACCT`（載せる `off ACCT`・一覧 `list`）

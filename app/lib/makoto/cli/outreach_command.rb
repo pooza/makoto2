@@ -44,6 +44,34 @@ module Makoto
       exit 1 unless failed.zero?
     end
 
+    # 🔴 **こちらから話しかけない相手に載せる**（#782）。⚠ 本人が返事で頼めば自動で載る（→ `ChatOptOut`）。
+    desc 'off ACCT', 'こちらから話しかけない相手に載せる（返事は続ける）'
+    def off(acct)
+      found = mastodon.lookup_account(acct)
+      fail_with("アカウントが見つかりません: #{acct}") unless found
+      fail_with("もう載っています: @#{found['acct']}") if repository.opted_out(found['id'])
+      repository.opt_out(found['id'], found['acct'])
+      puts "off: @#{found['acct']} (id: #{found['id']})"
+    end
+
+    # 🔴 **戻すのはオーナーの CLI だけ**（#739）。
+    desc 'on ACCT', 'こちらから話しかけない相手から外す'
+    def on(acct)
+      # ⚠ 載せたときの acct で引けなければ、Mastodon で引き直して ID で探す（`chat unblock` と同じ）。
+      row = repository.find_optout_by_acct(acct)
+      row ||= (found = mastodon.lookup_account(acct)) && repository.opted_out(found['id'])
+      fail_with("載っていません: #{acct}") unless row
+      repository.opt_in(row[:account_id])
+      puts "on: @#{row[:acct]}"
+    end
+
+    desc 'list', 'こちらから話しかけない相手の一覧'
+    def list
+      rows = repository.all_optouts
+      return puts('(none)') if rows.empty?
+      rows.each {|row| puts "@#{row[:acct]} since #{row[:opted_out_at]}"}
+    end
+
     private
 
     # 例題を並べて流す数。
@@ -128,6 +156,11 @@ module Makoto
     def roster
       @roster ||= FollowerRoster.new(record: false)
       return @roster
+    end
+
+    # ⚠ テストが差し替える（`@repository`）。
+    def repository
+      return @repository ||= ChatRepository.new
     end
 
     # ⚠ テストが差し替える（`@mastodon`）。

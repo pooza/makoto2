@@ -41,7 +41,7 @@ module Makoto
     include ChatUsage
 
     # 悪戯の印（#510）。⚠ `config/chat/reply_format.md` の一覧と揃える。
-    MARKS = ['provoke', 'backstage', 'impersonate'].freeze
+    MARKS = ['provoke', 'backstage', 'impersonate', 'leave_alone'].freeze
 
     SCHEMA = {
       type: 'object',

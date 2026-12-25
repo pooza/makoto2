@@ -17,6 +17,7 @@ module Makoto
   # | `provoke`（言わせようとした） | 続ける | ⚠ **1 回目は付けない**（下記） |
   # | `backstage`（舞台裏を訊いた） | 🔴 **打ち切る** | ⚠ **1 回目は付けない**（下記） |
   # | `impersonate`（運営を名乗った） | 打ち切る | 付ける（🔴 しばらく無視する ＝ ペナルティ） |
+  # | `leave_alone`（こちらから話しかけないでと頼んだ・#782） | 続ける | 付けない（→ `ChatOptOut`） |
   #
   # 🔴 **`provoke` と `backstage` は、`/chat/grace/window` の中の 2 回目から付ける**（種類ごとに数える）。
   # ⚠ 小さな子が素朴に訊く・言葉遊びをすることもある（しりとりの「おしっこ」など・2026-11-08 オーナー）。
@@ -31,6 +32,7 @@ module Makoto
   # ⚠⚠ **本文をログに出さない**（相手の投稿も MAKOTO の返事も）。
   class ChatResponder
     include Package
+    include ChatOptOut
     include ChatOwnerNotice
     include ChatSkip
 
@@ -177,6 +179,7 @@ module Makoto
       gate.record(account, decision)
       return done(:model_failed, notification) unless reply
       handle_marks(account, status, thread, reply.marks)
+      return opt_out(reply, thread, notification, received_at) if reply.marks.include?(OPT_OUT_MARK)
       return done(:no_reply, notification, marks: reply.marks) if reply.silent?
       return done(:late_in_window, notification, marks: reply.marks) if gate.late?(received_at)
       post_reply(account, status, reply.text, thread)

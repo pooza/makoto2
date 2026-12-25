@@ -66,12 +66,13 @@ module Makoto
       assert_equal(:stopped, @subject.reason(status))
     end
 
-    # 🔴 **既定の判定は、ブロック・ペナルティ・返事の上限を見る。**
+    # 🔴 **既定の判定は、ブロック・ペナルティ・「話しかけないで」（#782）・返事の上限を見る。**
     def test_the_default_stop
       account = {'id' => '10', 'acct' => 'alice'}
       {
         block: ->(repository) {repository.block('10', 'alice', note: nil)},
         penalty: ->(repository) {ChatGate.new(repository:).mark(account, reason: 'x', now: NOW - 60)},
+        opt_out: ->(repository) {repository.opt_out('10', 'alice')},
         quota: ->(repository) {repository.record('10', 'alice', :respond, NOW - 60)},
       }.each do |name, stop|
         config['/chat/limit/account/hour'] = 1
