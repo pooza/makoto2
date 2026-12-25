@@ -775,6 +775,18 @@ module Makoto
       Scheduler.instance.thread_watch = nil
     end
 
+    # 🔴 **話しかける側のスレッドも見張る**（#783）。⚠ 閉じていれば起きないので、上の 2 つには出ない。
+    def test_the_outreach_thread_is_watched
+      outreach = Struct.new(:thread) {def start = nil}
+        .new(Thread.new {nil}.tap {|t| t.name = 'makoto-outreach'}.tap(&:join))
+      @daemon.define_singleton_method(:outreach_worker) {outreach}
+      wire(@daemon, nil)
+
+      assert_include(Scheduler.instance.dead_threads, 'makoto-outreach')
+    ensure
+      Scheduler.instance.thread_watch = nil
+    end
+
     def test_threads_are_wired_without_a_responder
       listener = wire(@daemon, nil)
 

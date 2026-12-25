@@ -92,7 +92,8 @@ module Makoto
       Heartbeat.touch(jobs: 1, now: now)
       output = status_output
 
-      ['running (PID ', 'jobs: ', 'heartbeat: ', 'tick: ', 'stream: ', 'posting: ', 'orphans: ', 'sentry: '].each do |line|
+      ['running (PID ', 'jobs: ', 'heartbeat: ', 'tick: ', 'stream: ', 'posting: ', 'orphans: ', 'sentry: ',
+        'outreach: '].each do |line|
         assert_include(output, line)
       end
     end
@@ -138,6 +139,18 @@ module Makoto
 
       assert_include(status_output(pid: Process.pid), 'sentry: 🔴 misconfigured')
       assert_include(status_output(pid: Process.pid + 1), "sentry: (heartbeat from PID #{Process.pid})\n")
+    end
+
+    # ⚠ 自分から話しかける側も、常駐が痕跡に書いた状態を言う（#783）。
+    def test_status_shows_the_outreach_state_of_the_daemon
+      Heartbeat.record_tick(now: now)
+      Heartbeat.touch(jobs: 1, now: now)
+
+      assert_include(status_output(pid: Process.pid), "outreach: off\n")
+      Heartbeat.update {|record| record.merge(outreach: 'draft')}
+
+      assert_include(status_output(pid: Process.pid), "outreach: draft\n")
+      assert_include(status_output(pid: Process.pid + 1), "outreach: (heartbeat from PID #{Process.pid})\n")
     end
 
     # ⚠ **痕跡に書くのは書いたプロセスの状態**（テストは DSN を持たない）。

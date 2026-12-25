@@ -22,6 +22,7 @@ module Makoto
       '/chat/grace/window',
       '/chat/commentary/deadline',
       '/chat/catch_up/max_age',
+      '/chat/outreach/interval',
       '/chat/outreach/candidate/max_age',
       '/chat/outreach/limit/account/try_interval',
       '/chat/outreach/limit/account/post_interval',

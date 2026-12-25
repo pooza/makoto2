@@ -110,6 +110,8 @@ module Makoto
 
       sentry — 🔴 常駐の例外の集約が送れる状態か（#347）。on / off (no DSN) / misconfigured
 
+      outreach — 自分から話しかける側の状態（#783）。off / draft（オーナーへ下書きを DM）/ on
+
       ⚠⚠ 8/15〜10/31 は 1 本も投稿しないので posting は当てにならない。その間に
       「動いている」を確かめる手掛かりは tick（#150）。
     TEXT
@@ -128,7 +130,7 @@ module Makoto
 
     private
 
-    # ⚠ **生きているときに出す 8 行**（→ `status` の `long_desc`）。⚠⚠ **死んでいれば
+    # ⚠ **生きているときに出す行**（→ `status` の `long_desc`）。⚠⚠ **死んでいれば
     # `not running` の 1 行だけ**なので、ここは呼ばれない。
     def print_health(health)
       # ⚠ **痕跡は 1 回だけ読む**（→ `Health#identity`）。
@@ -141,6 +143,7 @@ module Makoto
       puts "posting: #{format_posting(health)}"
       puts "orphans: #{health.orphans&.join(', ') || '(unknown)'}"
       puts "sentry: #{format_sentry(identity)}"
+      puts "outreach: #{format_outreach(identity)}"
       return nil
     end
 
@@ -156,6 +159,11 @@ module Makoto
         'off' => 'off (no DSN)',
         'misconfigured' => '🔴 misconfigured (a DSN is set but nothing will be sent)',
       }[identity.sentry] || '(unknown)'
+    end
+
+    def format_outreach(identity)
+      return foreign_heartbeat(identity) unless identity.own
+      return identity.outreach || '(unknown)'
     end
 
     # 🔴 **日付を騙していることを画面の先頭で言う**（#174）。
