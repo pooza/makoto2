@@ -22,7 +22,7 @@ module Makoto
     def notify_owner(account, status, penalty, reasons)
       values = {
         acct: account['acct'].to_s.delete_prefix('@'),
-        url: status['url'].to_s,
+        url: ChatThread.safe_url(status),
         marks: penalty[:marks].to_s,
         until: penalty[:until_at]&.strftime('%Y-%m-%d %H:%M').to_s,
         reason: reasons.map {|reason| REASONS.fetch(reason)}.join('・'),

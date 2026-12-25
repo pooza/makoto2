@@ -68,6 +68,75 @@ module Makoto
       assert_equal([1, 1], counts)
     end
 
+    # 🔴 **試行は LLM を呼ぶ前に数える**（落ちても費用はかかる）。
+    def test_a_try_is_counted_before_the_model
+      seen = nil
+      counter = -> {counts}
+      @model.define_singleton_method(:reach_out) do |_text|
+        seen = counter.call
+        nil
+      end
+
+      assert_equal(:failed, worker.patrol)
+      assert_equal([1, 0], seen)
+    end
+
+    # 🔴 **落ち始めの 1 回だけ Sentry へ送り、続いていることは `makoto status` が言う**（v1.6.0 のリリース前レビュー）。
+    def test_repeated_failures_are_reported_once_and_shown
+      Heartbeat.clear_outreach_failures
+      subject = worker
+      reports = []
+      subject.define_singleton_method(:report_error) {|error, **_| reports.push(error)}
+      timeline = @service.home_timeline
+      @service.define_singleton_method(:home_timeline) {raise Ginseng::AuthError, 'mastodon returned 403'}
+
+      2.times {assert_equal(:error, subject.patrol)}
+
+      assert_empty(Health.new.send(:outreach_warnings))
+      subject.patrol
+
+      assert_equal(1, reports.size)
+      assert_match(/outreach patrol failed 3 times in a row/, Health.new.send(:outreach_warnings).first)
+      config['/chat/outreach/enabled'] = false
+
+      assert_empty(Health.new.send(:outreach_warnings))
+      config['/chat/outreach/enabled'] = true
+      @service.define_singleton_method(:home_timeline) {timeline}
+      subject.patrol
+
+      assert_equal(0, Heartbeat.outreach_failures)
+    ensure
+      Heartbeat.clear_outreach_failures
+    end
+
+    # 🔴 **下書きの DM が、細工した URL で第三者に届かない**（v1.6.0 のリリース前レビュー）。
+    def test_a_crafted_url_does_not_mention_anyone
+      config['/chat/outreach/draft'] = true
+      @status['url'] = 'https://evil.example/?x @victim@example.org'
+
+      assert_equal(:drafted, worker.patrol)
+      assert_not_match(/victim/, @service.posts.first[:text])
+      assert_equal('https://a.example/@alice/1', ChatThread.safe_url({'url' => 'https://a.example/@alice/1'}))
+      assert_equal('https://a.example/?x,%40v%40b.example', ChatThread.safe_url({'url' => 'https://a.example/?x,@v@b.example'}))
+    end
+
+    # 🔴 **日付を騙している間は起こさない。**
+    def test_time_travel_closes_it
+      assert_true(OutreachWorker.enabled?)
+      TimeTravel.define_singleton_method(:active?) {true}
+
+      assert_false(OutreachWorker.enabled?)
+    ensure
+      TimeTravel.define_singleton_method(:active?) {@active.present?}
+    end
+
+    # ⚠ 間隔の設定が壊れていても回り続ける。
+    def test_a_bad_interval_falls_back
+      config['/chat/outreach/interval'] = 'ten'
+
+      assert_equal(600, worker.send(:interval))
+    end
+
     # 🔴 **1 日 1 回まで**（次の回は門が閉じ、LLM も呼ばない）。
     def test_the_next_patrol_is_closed
       subject = worker

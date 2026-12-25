@@ -61,6 +61,15 @@ module Makoto
       assert_requested(:get, url)
     end
 
+    # 🔴 **壊れた JSON の例外に、投稿の断片を載せない**（v1.6.0 のリリース前レビュー）。
+    def test_a_broken_timeline_does_not_leak_the_text
+      stub_request(:get, %r{/api/v1/timelines/home}).to_return(status: 200,
+        headers: {'Content-Type' => 'application/json'}, body: '[{"visibility":"private","content":"ひみつの話" x}]')
+      error = assert_raise(Ginseng::GatewayError) {@service.home_timeline}
+
+      assert_not_match(/ひみつ/, error.message)
+    end
+
     # 🔴 **自分の ID は 1 回だけ引く**（#819）。⚠ 投稿の側が落ちても覚えている。⚠ ID の無い応答は覚えない。
     def test_own_id_is_remembered
       base = config['/mastodon/url']

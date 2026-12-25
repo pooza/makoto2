@@ -40,7 +40,7 @@ module Makoto
     include Package
     include ChatUsage
 
-    # 悪戯の印（#510）。⚠ `config/chat/reply_format.md` の一覧と揃える。
+    # 印（悪戯の 3 つ・#510 と、「話しかけないで」の頼み・#782）。⚠ `config/chat/reply_format.md` の一覧と揃える。
     MARKS = ['provoke', 'backstage', 'impersonate', 'leave_alone'].freeze
 
     SCHEMA = {
@@ -273,13 +273,22 @@ module Makoto
       end
       body = response.content.find {|block| block.type == :text}&.text
       data = JSON.parse(body.to_s)
-      reply = Reply.new(text: data['reply'].to_s, marks: Array(data['marks']) & MARKS, usage: usage)
+      reply = Reply.new(text: data['reply'].to_s, marks: marks_of(data), usage: usage)
       logger.info(chat: 'model', length: reply.text.length, marks: reply.marks, **usage,
         cost: cost(usage))
       return reply
     rescue JSON::ParserError, NoMethodError => e
       # ⚠⚠ **例外の文を渡さない** — `JSON::ParserError` は入力の抜粋（返事の本文）を含む。
       return failed(response, usage, message: 'unreadable reply', error_class: e.class.name)
+    end
+
+    # 🔴 **大文字小文字を区別しない**（v1.6.0 のリリース前レビュー）。⚠ Opus 5.5 以前は、enum の値でも大文字小文字を保証しない
+    # （公式の Structured outputs の docs）。区別すると、印が黙って消える。⚠ 知らない値は捨てて、数だけログに残す。
+    def marks_of(data)
+      marks = Array(data['marks']).map {|mark| mark.to_s.downcase}.uniq
+      unknown = marks - MARKS
+      logger.warn(chat: 'model', message: 'unknown marks', count: unknown.size) if unknown.any?
+      return marks & MARKS
     end
 
     def failed(response, usage, **fields)

@@ -105,7 +105,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      return response.parsed_response
+      return parsed_response(response)
     rescue Ginseng::GatewayError => e
       raise classify(e)
     end
@@ -130,7 +130,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       return body.is_a?(Hash) && body['id'] ? body : nil
     rescue Ginseng::GatewayError => e
       return nil if e.source_status == 404
@@ -193,7 +193,7 @@ module Makoto
           host_validator: ->(host) {host == http.base_uri.host},
           follow_redirects: true,
         })
-        body = response.parsed_response
+        body = parsed_response(response)
         raise_unexpected(body.class.name) unless body.is_a?(Array)
         body.grep(Hash)
       end
@@ -214,7 +214,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       mentions = body.select {|entry| entry.is_a?(Hash) && entry['type'] == 'mention'}
       return mentions.sort_by {|entry| entry['id'].to_i}
@@ -235,7 +235,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       return body.grep(Hash)
     rescue Ginseng::GatewayError => e
@@ -253,7 +253,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       return body.grep(Hash)
     rescue Ginseng::GatewayError => e
@@ -271,7 +271,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Hash) && body['ancestors'].is_a?(Array)
       return body['ancestors']
     rescue Ginseng::GatewayError => e
@@ -346,7 +346,7 @@ module Makoto
     # ⚠ 聞けなければ `Ginseng::GatewayError` のまま上げる（分類は呼んだ側の `classify`）。
     def instance
       response = http.get(INSTANCE_PATH, {headers: {'X-Mulukhiya' => package_class.full_name}})
-      return response.parsed_response
+      return parsed_response(response)
     end
 
     # 🔴 **モロヘイヤが足した分**（#351）。⚠ **応答の `content` が「足された後の本文」**
@@ -462,6 +462,9 @@ module Makoto
     # `response.parsed_response` を 1 回呼ぶだけのメソッド**なので、**取りこぼす
     # 例外のほうが害が大きい。**
     #
+    # 🔴 **読む口（GET）もここを通す**（v1.6.0 のリリース前レビュー）。⚠⚠ パーサの例外の文は入力の抜粋を含むので、ホームや会話の
+    # 応答が壊れていると、フォロワー限定の投稿の断片がログと Sentry に出ていた。
+    #
     # ⚠ **握り潰さない** — 🔴 **例外のクラスを `type` に出す**ので、**ログには
     # `String` ではなく `JSON::ParserError` と残る。**
     def parsed_response(response)
@@ -502,7 +505,7 @@ module Makoto
         headers: direct_headers,
         host_validator: ->(host) {host == http.base_uri.host},
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Hash)
       return body
     rescue Ginseng::GatewayError => e
@@ -516,7 +519,7 @@ module Makoto
         host_validator: ->(host) {host == http.base_uri.host},
         follow_redirects: true,
       })
-      body = response.parsed_response
+      body = parsed_response(response)
       raise_unexpected(body.class.name) unless body.is_a?(Array)
       ids = body.filter_map {|follower| follower['id']&.to_s if follower.is_a?(Hash)}
       return ids, next_page(response.headers['link'])

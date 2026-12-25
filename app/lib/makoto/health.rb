@@ -39,6 +39,7 @@ module Makoto
   # ⚠ **直したあと、次の枠が来るまで黄色が残るのは意図した挙動。**
   class Health
     include Package
+    include HealthOutreach
     # ⚠ 孤児の判定に使う argv の規則。⚠⚠ **常駐自身の `alive?` も同じものを見る**
     # （→ `ProcessIdentity`・#80 の黄 6）。
     include ProcessIdentity
@@ -247,7 +248,7 @@ module Makoto
     def chat_warnings
       return [] unless ChatResponder.configured?
       return ['chat is enabled but there is no API key'] unless ChatModel.enabled?
-      return chat_trace_warnings
+      return chat_trace_warnings + outreach_warnings
     end
 
     # 🔴 **黙り続けている状態**（#611）。⚠ **いま生きている常駐が書いたものだけ**ではない — キーの失効・API の

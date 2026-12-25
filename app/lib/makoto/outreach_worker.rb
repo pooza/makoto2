@@ -79,6 +79,7 @@ module Makoto
       closed = gate.closed_reason
       return done(:closed, reason: closed) if closed
       reasons = service.home_timeline.to_h {|status| [status, candidates.reason(status)]}
+      Heartbeat.clear_outreach_failures
       passed = reasons.select {|_, reason| reason.nil?}.keys
       status = gate.pick(passed)
       # ⚠ 何で落ちたかの件数を残す（本番のホームで、どれだけ候補が出るかを後から見る・#784）。
@@ -86,11 +87,20 @@ module Makoto
       return reach_out(status)
     rescue => e
       logger.error(outreach: 'patrol', error: e)
-      report_error(e, outreach: 'patrol')
+      failed(e)
       return :error
     end
 
     private
+
+    # 🔴 **落ち始めの 1 回だけ Sentry へ**（10 分ごとに送り続けない）。続いていることは `makoto status` の warning が言う
+    # （→ `Health#outreach_warnings`）。⚠ 痕跡を書けなければ送る。
+    def failed(error)
+      report_error(error, outreach: 'patrol') if Heartbeat.record_outreach_failure == 1
+    rescue => e
+      logger.error(outreach: 'patrol', error: e)
+      report_error(error, outreach: 'patrol')
+    end
 
     def reach_out(status)
       gate.record_try(status)
@@ -119,7 +129,7 @@ module Makoto
       acct = status.dig('account', 'acct').to_s.delete_prefix('@')
       body = [
         "@#{config['/chat/owner']} 〔下書き〕#{acct} さんへ（まだ投稿していません）",
-        (status['url'] || status['uri']).to_s,
+        ChatThread.safe_url(status),
         ChatThread.unmention(text),
       ].join("\n")
       key = "makoto-outreach-draft-#{status['id']}"
@@ -153,7 +163,7 @@ module Makoto
     end
 
     def candidates
-      return @candidates ||= OutreachCandidates.new(own_id: service.account['id'])
+      return @candidates ||= OutreachCandidates.new(own_id: service.own_id)
     end
 
     def model

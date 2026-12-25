@@ -6,7 +6,7 @@ module Makoto
   #
   # - 🔴 **書き手はフォロワーだけ・サーバーは問わない**（2026-12-20・オーナー）。⚠ **ホームはフォロワーと一致しない**
   #   （MAKOTO がフォローしている人と、そのブースト・返信が流れる）ので、必ず一覧（`FollowerRoster`）で確かめる
-  # - 🔴 **返事を止めている相手**（`chat block`・ペナルティ・返事の上限）と、
+  # - 🔴 **返事を止めている相手**（`chat block`・ペナルティ・返事の上限・会話を打ち切ったことのある人）と、
   #   「話しかけないで」と言った人（#782）は落とす → `stopped`
   # - 🔴 **`public` だけ** — ⚠⚠ フォローを返しているので**相手のフォロワー限定の投稿もホームに来る**。返すと、中身が
   #   「MAKOTO のフォロワー」という別の集合へ出る。⚠ 未収載は目立たせたくない投稿なので外す
@@ -33,8 +33,12 @@ module Makoto
 
     URL_PATTERN = %r{https?://}i
     # ⚠ 語の途中の `#`（`C#` など）と、数字だけのもの（`#1`）はタグではない（Mastodon と同じ）。
-    TAG_PATTERN = %r{(?<![[:word:]/])[#＃](?=[[:digit:]_]*[[:alpha:]])([[:word:]]+)}
-    TAG_LINE_PATTERN = /\A[[:blank:]]*(?:[#＃][[:word:]]+[[:blank:]]*)+\z/
+    # ⚠ 中黒（`·` `・`）も Mastodon はタグの文字と認める。
+    TAG_PATTERN = %r{(?<![[:word:]/])[#＃](?=[[:digit:]_]*[[:alpha:]])([[:word:]·・]+)}
+    TAG_LINE_PATTERN = /\A[[:blank:]]*(?:[#＃][[:word:]·・]+[[:blank:]]*)+\z/
+    LINK_PATTERN = %r{<a\s([^>]*)>(.*?)</a>}im
+    # タグを含めた全文は、`max_length` の何倍までか。⚠ 字数はタグを除いて測るので、これが無いとタグをいくらでも並べられる。
+    WHOLE_LENGTH_RATIO = 2
 
     # @param own_id [String] MAKOTO 自身のアカウント ID
     # @param followed_by [#call, nil] ID → フォロワーか（⚠ 引けなければ例外）。⚠ テストと CLI が差し替える
@@ -59,11 +63,15 @@ module Makoto
     # @return [Symbol, nil]
     def reason(status)
       account = status['account'] || {}
-      return author_reason(account) || shape_reason(status) || attachment_reason(status) ||
-          text_reason(status) || time_reason(status) || account_reason(account)
+      found = author_reason(account) || content_reason(status) || time_reason(status)
+      return found || account_reason(account)
     end
 
     private
+
+    def content_reason(status)
+      return shape_reason(status) || attachment_reason(status) || text_reason(status)
+    end
 
     # 書き手の形（一覧・DB を引かずに分かるもの）。
     def author_reason(account)
@@ -93,7 +101,7 @@ module Makoto
     # 実況のタグが（どこかに）付いているか、本文の中にタグを書いているか。
     def tagged?(status)
       names = Array(status['tags']).map {|tag| tag['name'].to_s.downcase}
-      return true if names.intersect?(@block_tags)
+      return true if names.any? {|name| @block_tags.any? {|word| name.include?(word)}}
       written = body_of(status).scan(TAG_PATTERN).flatten.map(&:downcase)
       return (written - @ignore_tags).any?
     end
@@ -112,15 +120,18 @@ module Makoto
       length = body_of(status).gsub(TAG_PATTERN, '').strip.length
       return :short if length < setting('min_length')
       return :long if length > setting('max_length')
+      return :long if text.length > setting('max_length') * WHOLE_LENGTH_RATIO
       return nil
     end
 
     # 本文のリンク（⚠ 文字に URL が出ていないもの・「記事はこちら」の類いを含む）。
-    # ⚠ **タグ・メンションのリンクは数えない**（Mastodon が `class="mention"` 付きの href にする）。
+    # ⚠ **タグ・メンションのリンクは数えない。**Mastodon は `class="mention"` を付けるが、🔴 **Misskey のタグには class が無い**ので、
+    # リンクの文字が `#` で始まるかも見る（v1.6.0 のリリース前レビュー — タグ付きの Misskey の投稿が、いつも落ちていた）。
     def linked?(status)
-      return status['content'].to_s.scan(/<a\s[^>]*>/i).any? do |anchor|
-        next false if anchor.match?(/class="[^"]*\bmention\b[^"]*"/i)
-        anchor.match?(/href="#{URL_PATTERN.source}/i)
+      return status['content'].to_s.scan(LINK_PATTERN).any? do |attributes, inner|
+        next false if attributes.match?(/class="[^"]*\bmention\b[^"]*"/i)
+        next false if inner.gsub(/<[^>]*>/, '').strip.start_with?('#', '＃')
+        attributes.match?(/href="#{URL_PATTERN.source}/i)
       end
     end
 
@@ -163,6 +174,7 @@ module Makoto
     def default_stopped?(id)
       @repository ||= ChatRepository.new
       return true if @repository.blocked(id) || @repository.opted_out(id)
+      return true if @repository.closed_account?(id)
       gate = ChatGate.new(repository: @repository)
       now = @clock.call
       return gate.penalized?(id, now) || gate.over_quota?(id, now)
