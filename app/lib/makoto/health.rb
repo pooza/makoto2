@@ -90,8 +90,8 @@ module Makoto
       return recorded.to_i == pid.to_i
     end
 
-    # 痕跡の持ち主と、そこから読む身元（#354）。⚠ `own` が偽なら `job_names` / `revision` / `sentry` は nil。
-    Identity = Data.define(:owner, :own, :jobs, :job_names, :revision, :sentry)
+    # 痕跡の持ち主と、そこから読む身元（#354）。⚠ `own` が偽なら `job_names` / `revision` / `sentry` / `outreach` は nil。
+    Identity = Data.define(:owner, :own, :jobs, :job_names, :revision, :sentry, :outreach)
 
     # 🔴 **痕跡を 1 回だけ読み、持ち主・本数・名前・リビジョンを同じ版から出す**（#354・Codex の P2）。
     # ⚠⚠ **痕跡は別のプロセスも書く**ので、**持ち主と名前を別々に読むと、間で持ち主が替わって
@@ -104,9 +104,7 @@ module Makoto
         owner: owner,
         own: own,
         jobs: record[:jobs],
-        job_names: own ? record[:job_names] : nil,
-        revision: own ? record[:revision] : nil,
-        sentry: own ? record[:sentry] : nil,
+        **[:job_names, :revision, :sentry, :outreach].to_h {|key| [key, own ? record[key] : nil]},
       )
     end
 

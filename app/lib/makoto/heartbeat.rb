@@ -157,6 +157,8 @@ module Makoto
             # 🔴 **常駐自身の Sentry の状態**（#347・Codex の P1）。⚠⚠ **CLI が自分で初期化して言うと、
             # 設定を変えて再起動していない日に、常駐と違う状態を言う。**
             sentry: Makoto.sentry_state.to_s,
+            # ⚠ 自分から話しかける側も、常駐が起き上がったときの設定で言う（#783）。
+            outreach: OutreachWorker.mode.to_s,
             travel: TimeTravel.active? ? TimeTravel.describe : nil,
           )
         end

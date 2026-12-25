@@ -703,6 +703,10 @@ properties:
         properties:
           enabled:
             type: boolean
+          draft:
+            type: boolean
+          interval:
+            type: string
           limit:
             type: object
             properties:
@@ -748,6 +752,8 @@ properties:
               - ignore_tags
         required:
           - enabled
+          - draft
+          - interval
           - limit
           - candidate
       # 返事を作る LLM（#18・→ `ChatModel`）。
