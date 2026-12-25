@@ -179,9 +179,7 @@ module Makoto
       gate.record(account, decision)
       return done(:model_failed, notification) unless reply
       handle_marks(account, status, thread, reply.marks)
-      if reply.marks.include?(OPT_OUT_MARK)
-        return opt_out(reply, thread, notification, received_at)
-      end
+      return opt_out(reply, thread, notification, received_at) if reply.marks.include?(OPT_OUT_MARK)
       return done(:no_reply, notification, marks: reply.marks) if reply.silent?
       return done(:late_in_window, notification, marks: reply.marks) if gate.late?(received_at)
       post_reply(account, status, reply.text, thread)
