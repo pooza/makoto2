@@ -10,8 +10,12 @@ module Makoto
   #   「話しかけないで」と言った人（#782）は落とす → `stopped`
   # - 🔴 **`public` だけ** — ⚠⚠ フォローを返しているので**相手のフォロワー限定の投稿もホームに来る**。返すと、中身が
   #   「MAKOTO のフォロワー」という別の集合へ出る。⚠ 未収載は目立たせたくない投稿なので外す
-  # - 🔴 **CW・センシティブ・添付・投票・引用・URL・ハッシュタグ・他人へのメンションが付いたものは落とす**。
-  #   ⚠ タグはその場（実況・企画）への割り込みになり、URL は時事の共有になりやすい
+  # - 🔴 **CW・センシティブ・添付・投票・引用・URL・他人へのメンションが付いたものは落とす**。
+  #   ⚠ URL は時事の共有になりやすい
+  # - 🔴 **本人が本文の中に書いたハッシュタグと、実況のタグ（`block_tags`）も落とす**（その場への割り込みになる）。
+  #   🔴🔴 **最後の行にまとまったタグは数えない**（#784・2026-12-25 オーナー）— モロヘイヤが既定のタグと辞書のタグ（作品・人の
+  #   名前）を最後の行に足すので、数えると、**歌やプリキュアの話をした投稿ほど落ちる**。⚠ 本人が最後の行に書いた企画の
+  #   タグとは見分けられないので、そこは LLM が見る（`config/chat/outreach.md`）
   # - ⚠ ブースト・返信は落とす（人が話しているところへ差し込まない）
   # - 🔴 **実況の窓では、強い窓も弱い窓も落とす**（#172）。書かれた時刻と、いまの両方を見る。⚠ 投稿の直前には、
   #   話しかける側（#783）がもう一度見る
@@ -28,19 +32,21 @@ module Makoto
     ].freeze
 
     URL_PATTERN = %r{https?://}i
-    TAG_PATTERN = /[#＃][[:word:]]+/
+    # ⚠ 語の途中の `#`（`C#` など）と、数字だけのもの（`#1`）はタグではない（Mastodon と同じ）。
+    TAG_PATTERN = %r{(?<![[:word:]/])[#＃](?=[[:digit:]_]*[[:alpha:]])([[:word:]]+)}
+    TAG_LINE_PATTERN = /\A[[:blank:]]*(?:[#＃][[:word:]]+[[:blank:]]*)+\z/
 
     # @param own_id [String] MAKOTO 自身のアカウント ID
     # @param followed_by [#call, nil] ID → フォロワーか（⚠ 引けなければ例外）。⚠ テストと CLI が差し替える
     # @param stopped [#call, nil] ID → 返事を止めている相手か。⚠ テストが差し替える
     # @param clock [#call, nil] ⚠ テストが差し替える
-    # @param ignore_tags [Array<String>, nil] 数えないタグ。⚠ テストが差し替える
-    def initialize(own_id:, followed_by: nil, stopped: nil, clock: nil, ignore_tags: nil)
+    def initialize(own_id:, followed_by: nil, stopped: nil, clock: nil)
       @own_id = own_id.to_s
       @followed_by = followed_by || ->(id) {FollowerRoster.instance.include?(id)}
       @stopped = stopped || ->(id) {default_stopped?(id)}
       @clock = clock || -> {Time.now}
-      @ignore_tags = Array(ignore_tags || setting('ignore_tags')).map {|tag| tag.to_s.downcase}
+      @ignore_tags = tag_setting('ignore_tags')
+      @block_tags = tag_setting('block_tags')
     end
 
     # @param statuses [Array<Hash>] ホームの投稿（Mastodon の status）
@@ -80,19 +86,30 @@ module Makoto
       return :poll if status['poll']
       return :quote if status['quote']
       return :mention if Array(status['mentions']).any?
-      return :tag if counted_tags(status).any?
+      return :tag if tagged?(status)
       return nil
     end
 
-    def counted_tags(status)
-      return Array(status['tags']).map {|tag| tag['name'].to_s.downcase} - @ignore_tags
+    # 実況のタグが（どこかに）付いているか、本文の中にタグを書いているか。
+    def tagged?(status)
+      names = Array(status['tags']).map {|tag| tag['name'].to_s.downcase}
+      return true if names.intersect?(@block_tags)
+      written = body_of(status).scan(TAG_PATTERN).flatten.map(&:downcase)
+      return (written - @ignore_tags).any?
     end
 
-    # ⚠ **字数はタグを除いて測る。**既定のタグの字数で、短い投稿が下限を越えてしまう。
+    # 本文から、最後にまとまったタグの行（と、その前の空行）を除いたもの。
+    def body_of(status)
+      lines = ChatThread.text_of(status).lines(chomp: true)
+      lines.pop while lines.any? && (lines.last.strip.empty? || lines.last.match?(TAG_LINE_PATTERN))
+      return lines.join("\n")
+    end
+
+    # ⚠ **字数はタグを除いて測る。**足されたタグの字数で、短い投稿が下限を越えてしまう。
     def text_reason(status)
       text = ChatThread.text_of(status)
       return :url if status['card'] || text.match?(URL_PATTERN) || linked?(status)
-      length = text.gsub(TAG_PATTERN, '').strip.length
+      length = body_of(status).gsub(TAG_PATTERN, '').strip.length
       return :short if length < setting('min_length')
       return :long if length > setting('max_length')
       return nil
@@ -149,6 +166,10 @@ module Makoto
       gate = ChatGate.new(repository: @repository)
       now = @clock.call
       return gate.penalized?(id, now) || gate.over_quota?(id, now)
+    end
+
+    def tag_setting(key)
+      return Array(setting(key)).map {|tag| tag.to_s.downcase}
     end
 
     def setting(key)

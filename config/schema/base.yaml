@@ -741,6 +741,10 @@ properties:
               max_length:
                 type: integer
                 minimum: 1
+              block_tags:
+                type: array
+                items:
+                  type: string
               ignore_tags:
                 type: array
                 items:
@@ -749,6 +753,7 @@ properties:
               - max_age
               - min_length
               - max_length
+              - block_tags
               - ignore_tags
         required:
           - enabled

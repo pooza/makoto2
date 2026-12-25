@@ -8,6 +8,8 @@ module Makoto
       super
       @followers = ['10', '11']
       @stopped = []
+      config['/chat/outreach/candidate/ignore_tags'] = ['Default']
+      config['/chat/outreach/candidate/block_tags'] = ['実況', 'OnAir']
       @subject = subject
     end
 
@@ -17,7 +19,6 @@ module Makoto
         followed_by: followed_by || ->(id) {@followers.include?(id)},
         stopped: ->(id) {@stopped.include?(id)},
         clock: -> {now},
-        ignore_tags: ['Default'],
       )
     end
 
@@ -104,7 +105,6 @@ module Makoto
         poll: [{poll: {'id' => '1'}}],
         quote: [{quote: {'state' => 'accepted'}}],
         mention: [{mentions: [{'id' => '11'}]}],
-        tag: [{tags: [{'name' => 'jikkyo'}]}, {tags: [{'name' => 'default'}, {'name' => 'jikkyo'}]}],
         url: [
           {card: {'url' => 'https://example.com'}},
           {content: '<p>見てこれ https://example.com/a すごい</p>'},
@@ -115,13 +115,37 @@ module Makoto
       end
     end
 
-    # 🔴 **サーバーが毎回付ける既定のタグは数えない。**⚠ 字数にも入れない（短い投稿が下限を越える）。
-    def test_default_tags_are_ignored
-      tag = '<a href="https://example.com/tags/default" class="mention hashtag" rel="tag">#<span>default</span></a>'
-      tags = [{'name' => 'DEFAULT'}]
+    def tagged(text, *names, inline: false)
+      links = names.map do |name|
+        %(<a href="https://example.com/tags/#{name}" class="mention hashtag" rel="tag">#<span>#{name}</span></a>)
+      end
+      content = "<p>#{text}#{inline ? ' ' : '</p><p>'}#{links.join(' ')}</p>"
+      return status(content:, tags: names.map {|name| {'name' => name.downcase}})
+    end
 
-      assert_nil(@subject.reason(status(content: "<p>今日は散歩に行こうと思う<br>#{tag}</p>", tags:)))
-      assert_equal(:short, @subject.reason(status(content: "<p>ねむい<br>#{tag}</p>", tags:)))
+    # 🔴 **最後の行にまとまったタグは数えない**（モロヘイヤが足す・#784）。⚠ 数えると、作品や歌の話ほど落ちる。
+    # ⚠ 字数にも入れない（短い投稿が下限を越える）。
+    def test_tags_on_the_last_line_are_ignored
+      assert_nil(@subject.reason(tagged('今日は散歩に行こうと思う', 'Default')))
+      assert_nil(@subject.reason(tagged('今日は歌をたくさん聴いた', 'ドキドキ_プリキュア', '宮本佳那子', 'default')))
+      assert_equal(:short, @subject.reason(tagged('ねむい', 'ドキドキ_プリキュア', 'default')))
+      assert_equal(:short, @subject.reason(status(content: '<p>#ドキドキ_プリキュア #default</p>')))
+    end
+
+    # 🔴 **実況のタグは、最後の行に付いていても落とす。**
+    def test_block_tags_are_dropped_anywhere
+      assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', 'プリキュア', '実況', 'default')))
+      assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', 'onair')))
+    end
+
+    # 🔴 **本人が本文の中に書いたタグは落とす。**⚠ 既定のタグだけは、本文と同じ行にあっても数えない。
+    def test_tags_in_the_body_are_dropped
+      assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', '企画', inline: true)))
+      assert_nil(@subject.reason(tagged('今日は散歩に行こうと思う', 'Default', inline: true)))
+      mixed = '<p>今日は #企画 の一日目なので散歩に行く</p><p>#企画 #default</p>'
+
+      assert_equal(:tag, @subject.reason(status(content: mixed)))
+      assert_nil(@subject.reason(status(content: '<p>C#の本と、くじの #1 を持って帰ってきた</p>')))
     end
 
     def test_length_and_age
