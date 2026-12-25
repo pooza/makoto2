@@ -43,7 +43,27 @@ module Makoto
     # @return [Symbol] :off / :draft / :on
     def self.mode
       return :off unless enabled?
+      # ⚠ 空なら下書き（`[]` は例外を上げる・#839）。
+      return :draft if Config.instance.blank_value?('/chat/outreach/draft')
       return Config.instance['/chat/outreach/draft'] == false ? :on : :draft
+    end
+
+    # `makoto status` の `outreach` の行。🔴 **開けたつもりなのに閉じているときは、理由も言う**（#839）。
+    # @return [String]
+    def self.state
+      reason = off_reason if mode == :off
+      return reason ? "off (#{reason})" : mode.to_s
+    end
+
+    # ⚠ **`/chat/outreach/enabled` を開けていなければ nil**（閉じているのが既定）。
+    def self.off_reason
+      config = Config.instance
+      return nil unless config.on?('/chat/outreach/enabled')
+      return 'chat is disabled' unless config.on?('/chat/enabled')
+      return 'streaming is disabled' unless MentionListener.enabled?
+      return 'no API key' unless ChatModel.enabled?
+      return 'time travel' if TimeTravel.active?
+      return nil
     end
 
     def start
@@ -66,10 +86,12 @@ module Makoto
       return nil
     end
 
+    # 🔴 **起き上がって 1 回目は、間隔を置いてから**（#839）。⚠⚠ 直後は、止まっていた間のメンションに追いつく
+    # （→ `MentionCatchUp`）ので、その中の「話しかけないで」を処理する前に、同じ人へ話しかけうる。
     def run
       until @stopping
-        patrol
         @sleeper.call(interval)
+        patrol unless @stopping
       end
     end
 
@@ -149,7 +171,9 @@ module Makoto
     end
 
     def interval
-      value = config['/chat/outreach/interval']
+      # ⚠ 空でも例外にしない（ここで落ちるとスレッドが死ぬ・#839）。
+      key = '/chat/outreach/interval'
+      value = config[key] unless config.blank_value?(key)
       seconds = Fugit::Duration.parse(value.to_s)&.to_sec
       return seconds if seconds&.positive?
       logger.error(outreach: 'patrol', message: 'bad interval', value: value.to_s)

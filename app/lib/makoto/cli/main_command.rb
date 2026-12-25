@@ -110,7 +110,8 @@ module Makoto
 
       sentry — 🔴 常駐の例外の集約が送れる状態か（#347）。on / off (no DSN) / misconfigured
 
-      outreach — 自分から話しかける側の状態（#783）。off / draft（オーナーへ下書きを DM）/ on
+      outreach — 自分から話しかける側の状態（#783）。off / draft（オーナーへ下書きを DM）/ on。
+      ⚠ 開けたつもりで閉じているときは理由も出す（off (streaming is disabled) など・#839）
 
       ⚠⚠ 8/15〜10/31 は 1 本も投稿しないので posting は当てにならない。その間に
       「動いている」を確かめる手掛かりは tick（#150）。

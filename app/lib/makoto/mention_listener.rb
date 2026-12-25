@@ -67,7 +67,7 @@ module Makoto
     end
 
     def self.enabled?
-      return Config.instance['/streaming/enabled'] == true
+      return Config.instance.on?('/streaming/enabled')
     end
 
     def start

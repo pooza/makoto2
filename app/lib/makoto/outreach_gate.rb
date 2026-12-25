@@ -28,7 +28,7 @@ module Makoto
 
     def self.enabled?
       config = Config.instance
-      return config['/chat/enabled'] == true && config['/chat/outreach/enabled'] == true
+      return config.on?('/chat/enabled') && config.on?('/chat/outreach/enabled')
     end
 
     # 閉じている理由。⚠ **開いていれば nil。**

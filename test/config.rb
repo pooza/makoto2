@@ -30,6 +30,58 @@ module Makoto
       end
     end
 
+    # 🔴 **値の空のスイッチは「閉じている」**（#839）。⚠ キーそのものが無ければ例外（パスの書き間違いを隠さない）。
+    def test_on
+      config['/chat/enabled'] = true
+
+      assert_true(config.on?('/chat/enabled'))
+      [nil, false, 'true', 1].each do |value|
+        config['/chat/enabled'] = value
+
+        assert_false(config.on?('/chat/enabled'), value.inspect)
+      end
+      assert_raise(Ginseng::ConfigError) {config.on?('/chat/enabeld')}
+    end
+
+    # ⚠ 空の値は schema の検査が言う（黙って閉じない）。
+    def test_a_blank_switch_is_reported
+      raw = {'application' => config.raw['application'].deep_dup}
+      raw['application']['chat']['outreach']['enabled'] = nil
+      errors = JSON::Validator.fully_validate(config.schema, raw['application'])
+
+      assert_equal(1, errors.count {|message| message.include?('#/chat/outreach/enabled')})
+    end
+
+    # 🔴 **値が空でも、検査そのものは落ちない**（#839）。⚠⚠ 本物の設定で試す — 上流の `[]` は空の値で例外を上げるが、
+    # ふつうの Hash は nil を返すので、差し替えた値だけでは見つからなかった。
+    def test_blank_durations_are_reported_not_raised
+      (Config::DURATION_KEYS + Config::DURATION_LIST_KEYS).each do |key|
+        kept = config[key]
+        config[key] = nil
+
+        assert_equal(1, config.duration_errors.count {|message| message.start_with?("#{key}:")}, key)
+        assert_kind_of(Array, config.relation_errors)
+        config[key] = kept
+      end
+    end
+
+    # 🔴 **値どうしの食い違いも検査で拾う**（#839）。⚠ 実際の設定は通る。
+    def test_relation_errors
+      assert_empty(config.relation_errors)
+      base = {
+        '/chat/outreach/interval' => '10m',
+        '/chat/outreach/candidate/max_age' => '15m',
+        '/chat/outreach/candidate/min_length' => 8,
+        '/chat/outreach/candidate/max_length' => 300,
+      }
+
+      assert_empty(config.relation_errors(base))
+      assert_empty(config.relation_errors({}))
+      assert_empty(config.relation_errors(base.merge('/chat/outreach/interval' => '10x')))
+      assert_match(/interval/, config.relation_errors(base.merge('/chat/outreach/interval' => '1h')).first)
+      assert_match(/min_length/, config.relation_errors(base.merge('/chat/outreach/candidate/min_length' => 301)).first)
+    end
+
     # 期間の形の値なのに `DURATION_KEYS` に入れないもの（理由つき）。
     DURATION_EXEMPT = {
       # 枠の間隔は `Timetable` が自前で読んで確かめる（`parse_interval`）。

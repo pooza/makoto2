@@ -40,6 +40,15 @@ module Makoto
         Sequel::Migrator.run(db, File.join(Environment.dir, MIGRATION_DIR))
         return db
       end
+
+      # DB の版が、コードより古いか（#839）。⚠ **新しいのは言わない**（前の版へ戻したとき。列が増えるだけなので動く）。
+      # @return [String, nil] 古ければ `9 < 11` の形
+      def behind(db = connection)
+        files = Dir.glob(File.join(Environment.dir, MIGRATION_DIR, '*.rb'))
+        latest = files.map {|path| File.basename(path).to_i}.max
+        current = db.table_exists?(:schema_info) ? db[:schema_info].get(:version).to_i : 0
+        return current < latest ? "#{current} < #{latest}" : nil
+      end
     end
   end
 end

@@ -54,6 +54,62 @@ module Makoto
       assert_true(subject.include?('1'))
     end
 
+    # 🔴 **話しかける側は、古すぎる一覧を信じない**（#839）。⚠ 返事の側（`include?`）は前の一覧を使い続ける。
+    def test_an_outdated_list_is_not_used_to_reach_out
+      fail_now = false
+      subject = roster(fetcher: -> {fail_now ? raise(Ginseng::GatewayError, 'down') : @list})
+
+      assert_true(subject.include_recent?('1'))
+      fail_now = true
+      @now += 7200
+
+      assert_true(subject.include_recent?('1'))
+      @now += 3601
+
+      assert_raise(Ginseng::GatewayError) {subject.include_recent?('1')}
+      assert_true(subject.include?('1'))
+      fail_now = false
+      @now += 3600
+
+      assert_true(subject.include_recent?('1'))
+    end
+
+    # 🔴 **一度も引けていないとき、候補の数だけ続けて引き直さない**（#839）。⚠ 返事の側は毎回引き直す。
+    def test_it_does_not_refetch_for_every_candidate
+      calls = 0
+      subject = roster(fetcher: lambda {
+        calls += 1
+        raise Ginseng::GatewayError, 'down'
+      })
+
+      5.times {assert_raise(Ginseng::GatewayError) {subject.include_recent?('1')}}
+
+      assert_equal(1, calls)
+      assert_raise(Ginseng::GatewayError) {subject.include?('1')}
+      assert_equal(2, calls)
+      @now += 61
+
+      assert_raise(Ginseng::GatewayError) {subject.include_recent?('1')}
+      assert_equal(3, calls)
+    end
+
+    # ⚠ **2 本のスレッドが同時に来ても、引くのは 1 回**（#839）。
+    def test_waiting_threads_do_not_refetch
+      gate = Thread::Queue.new
+      calls = 0
+      subject = roster(fetcher: lambda {
+        calls += 1
+        gate.pop
+        @list
+      })
+      threads = Array.new(2) {Thread.new {subject.include?('1')}}
+      Thread.pass until threads.all? {|thread| thread.status == 'sleep'}
+      2.times {gate.push(true)}
+
+      assert_equal([true, true], threads.map(&:value))
+      assert_equal(1, calls)
+    end
+
     # 🔴 **フォローの通知ですぐ足す。**⚠ 一度も引けていなければ何もしない。
     def test_add
       subject = roster

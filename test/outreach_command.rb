@@ -97,6 +97,21 @@ module Makoto
     end
 
     # #782。⚠ 載せたときの acct が変わっていても、ID で外せる。
+    # 🔴 **Mastodon が落ちていても、例外をそのまま出さない**（#839）。
+    def test_off_and_on_when_mastodon_is_down
+      subject = OutreachCommand.new
+      subject.instance_variable_set(:@repository, ChatRepository.new(empty_db))
+      mastodon = Object.new
+      mastodon.define_singleton_method(:lookup_account) {|_| raise Ginseng::GatewayError, 'mastodon returned 503'}
+      subject.instance_variable_set(:@mastodon, mastodon)
+      [:off, :on].each do |name|
+        _, err, exited = capture {subject.public_send(name, 'alice')}
+
+        assert_true(exited)
+        assert_match(/調べられませんでした: .*503/, err)
+      end
+    end
+
     def test_off_on_and_list
       subject = OutreachCommand.new
       subject.instance_variable_set(:@repository, ChatRepository.new(empty_db))

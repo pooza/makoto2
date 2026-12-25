@@ -4,6 +4,7 @@ module Makoto
   class MakotoDaemon < Ginseng::Daemon
     include Package
     include ProcessIdentity
+    include DatabaseCheck
 
     # @param proc_dir [String] プロセスの一覧を読む場所。⚠ **テストが差し替える**
     # ginseng-upstream: no — 身元の判定（→ `alive_state_of`）をテストで差し替える口
@@ -92,6 +93,8 @@ module Makoto
       # ⚠ **口を開けた直後から「tick が止まっている」と赤くなる**
       # （→ `Heartbeat.record_start`）。
       record_start
+      # 🔴 **DB の版が古ければ、返事と話しかける側を起こさない**（#839）。⚠ 投稿は止めない。
+      check_database
       monitor_server.start
       # 🔴 **トークンが生きているかを起き上がりで 1 回見る**（#106）。
       # ⚠ **投稿はしないので副作用は無い。**
@@ -134,7 +137,7 @@ module Makoto
       mention_listener.catch_up = chat_responder && MentionCatchUp.new(handler: chat_responder)
       mention_listener.start
       # 🔴 **自分から話しかける側も別スレッド**（#783）。⚠ 閉じていれば起こさない（既定は閉じている）。
-      outreach_worker.start
+      outreach_worker.start unless @database_behind
       # ⚠ 名前はスレッド自身の名前（`makoto-chat` / `makoto-follow` / `makoto-stream` / `makoto-outreach`）。
       workers = [chat_responder, follow_sync, mention_listener, outreach_worker]
       Scheduler.instance.thread_watch = -> {workers.filter_map {|w| w&.thread}.index_by(&:name)}
@@ -160,6 +163,7 @@ module Makoto
 
     # ⚠ **返事をしないなら nil**（受信はログに出すだけ・#29 の形）。
     def chat_responder
+      return nil if @database_behind
       return nil unless ChatResponder.enabled?
       return @chat_responder ||= ChatResponder.new
     end
@@ -479,16 +483,6 @@ module Makoto
     rescue => e
       logger.error(daemon: app_name, error: e)
       return nil
-    end
-
-    # ⚠ **投稿の経路が使うのと同じ接続を掴む**（#80 の緑 5）。
-    #
-    # 🔴 **以前はここで別に `Sequel.connect` して PRAGMA を当てていたが、その接続は
-    # 誰も使っていなかった** — ⚠⚠ **原稿を引く口が使うのは `Database.connection` の
-    # ほう**なので、**WAL も busy_timeout も効いていなかった。**⚠ **PRAGMA は
-    # `Database.connect` に移した**ので、**この先増やすぶんも空振りしない。**
-    def connect_db
-      return Database.connection
     end
   end
 end

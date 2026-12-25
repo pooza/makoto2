@@ -52,6 +52,8 @@ module Makoto
       fail_with("もう載っています: @#{found['acct']}") if repository.opted_out(found['id'])
       repository.opt_out(found['id'], found['acct'])
       puts "off: @#{found['acct']} (id: #{found['id']})"
+    rescue Ginseng::Error => e
+      fail_with("アカウントを調べられませんでした: #{error_message(e)}")
     end
 
     # 🔴 **戻すのはオーナーの CLI だけ**（#739）。
@@ -63,6 +65,8 @@ module Makoto
       fail_with("載っていません: #{acct}") unless row
       repository.opt_in(row[:account_id])
       puts "on: @#{row[:acct]}"
+    rescue Ginseng::Error => e
+      fail_with("アカウントを調べられませんでした: #{error_message(e)}")
     end
 
     desc 'list', 'こちらから話しかけない相手の一覧'
@@ -148,7 +152,7 @@ module Makoto
     def candidates
       @candidates ||= OutreachCandidates.new(
         own_id: mastodon.own_id,
-        followed_by: ->(id) {roster.include?(id)},
+        followed_by: ->(id) {roster.include_recent?(id)},
       )
       return @candidates
     end

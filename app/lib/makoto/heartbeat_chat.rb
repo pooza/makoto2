@@ -120,6 +120,17 @@ module Makoto
       return parse_time(stored[:outreach_failed_since])
     end
 
+    # 起き上がったときに DB の版が古かったこと（#839）。⚠ **毎回書き直す**（古くなければ消す）。
+    def record_database_behind(behind)
+      return update do |record|
+        record.except(:database_behind).merge({database_behind: behind}.compact)
+      end
+    end
+
+    def database_behind
+      return stored[:database_behind]
+    end
+
     # 🔴 **外すフォローが歯止めを超えて止まっていること**（#614）。⚠ 歯止めの内に戻るか、人が通したら消える。
     def record_follow_over_limit(count, limit, now: nil)
       return update do |record|

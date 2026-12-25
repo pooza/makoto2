@@ -61,7 +61,8 @@ module Makoto
     # 入る「ログが中身を出せなかった行」の名札は別に組む**（→ `count_logger_fallback`）。
     # ⚠ **前から 2 つまで**（`scheduler:tick post:song` のように、どこで落ちたかが分かる粒度）。
     LABEL_KEYS = [
-      :daemon, :scheduler, :track, :mastodon, :sentry, :time_travel, :post, :config
+      :daemon, :scheduler, :track, :mastodon, :sentry, :time_travel, :post, :config,
+      :chat, :outreach, :stream, :follow, :monitor, :cure_api
     ].freeze
 
     # @param lines [Enumerable<String>] ログの行。⚠ **JSON でない行は捨てる**

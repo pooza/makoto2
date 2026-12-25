@@ -232,14 +232,48 @@ module Makoto
       waits = []
       subject = nil
       sleeper = lambda do |seconds|
-        waits.push(seconds)
-        subject.stop if waits.size == 2
+        waits.push([seconds, calls])
+        subject.stop if waits.size == 3
       end
       subject = worker(sleeper:)
       subject.run
 
+      # 🔴 **1 回目の前にも間隔を置く**（#839 — 起動直後は、たまったメンションの「話しかけないで」を先に処理する）。
+      assert_equal([[600, 0], [600, 1], [600, 2]], waits)
       assert_equal(2, calls)
-      assert_equal([600, 600], waits)
+    end
+
+    # 🔴 **値を空にしても、常駐が落ちず、話しかけない側・下書きの側に倒れる**（#839）。
+    def test_blank_values_are_safe
+      config['/chat/outreach/draft'] = nil
+
+      assert_equal(:draft, OutreachWorker.mode)
+      config['/chat/outreach/interval'] = nil
+
+      assert_equal(600, worker.send(:interval))
+      ['/chat/outreach/enabled', '/chat/enabled', '/streaming/enabled'].each do |key|
+        config[key] = nil
+
+        assert_equal(:off, OutreachWorker.mode, key)
+        config[key] = true
+      end
+    end
+
+    # 🔴 **開けたつもりなのに閉じている理由を言う**（#839）。
+    def test_state
+      assert_equal('on', OutreachWorker.state)
+      {'/chat/enabled' => 'chat', '/streaming/enabled' => 'streaming'}.each do |key, name|
+        config[key] = false
+
+        assert_equal("off (#{name} is disabled)", OutreachWorker.state)
+        config[key] = true
+      end
+      config['/anthropic/api_key'] = ''
+
+      assert_equal('off (no API key)', OutreachWorker.state)
+      config['/chat/outreach/enabled'] = false
+
+      assert_equal('off', OutreachWorker.state)
     end
 
     # 🔴 **閉じているときはスレッドを起こさない。**
