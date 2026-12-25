@@ -63,6 +63,19 @@ module Makoto
       assert_equal(['12'], @queued.map(&:first))
     end
 
+    # 🔴 **返さない古いメンションでも、「話しかけないで」は聞く**（v1.6.0 のリリース前レビュー → `ChatOptOut`）。
+    def test_stale_mentions_are_still_heard
+      Heartbeat.record_notification_id('10')
+      kept = []
+      handler = Object.new
+      handler.define_singleton_method(:call) {|*| true}
+      handler.define_singleton_method(:keep_opt_out) {|notification| kept.push(notification['id'])}
+      service = FakeService.new([mention('11', 16), mention('12', 14)])
+      MentionCatchUp.new(handler:, service:, clock: -> {NOW}).call
+
+      assert_equal(['11'], kept)
+    end
+
     # ⚠ 引けなくても例外を上げない（受信を止めない）。
     def test_a_failure_does_not_raise
       Heartbeat.record_notification_id('10')

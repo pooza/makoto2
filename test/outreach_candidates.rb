@@ -138,6 +138,42 @@ module Makoto
       assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', 'onair')))
     end
 
+    # 🔴 **実況の語を含むタグも落とす**（`#実況中` など・v1.6.0 のリリース前レビュー）。
+    def test_block_tags_match_a_part
+      assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', '実況中', 'default')))
+      assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', 'プリキュア実況')))
+    end
+
+    # 🔴 **Misskey のタグには class が無い**（v1.6.0 のリリース前レビュー）。⚠ ふつうのリンクは落とす。
+    def test_misskey_tags_are_not_links
+      # ⚠ Misskey が付ける `rel="tag"` は、受けた Mastodon が書き換えるので手がかりにならない。
+      tag = '<a href="https://mk.example/tags/a" rel="nofollow noopener" target="_blank">#プリキュア</a>'
+      link = '<a href="https://example.com/a">記事</a>'
+
+      assert_nil(@subject.reason(status(content: "<p>今日は歌をたくさん聴いた<br>#{tag}</p>")))
+      assert_equal(:url, @subject.reason(status(content: "<p>今日は歌をたくさん聴いた#{link}<br>#{tag}</p>")))
+    end
+
+    # ⚠ タグを並べて長さの上限をすり抜けない。⚠ 中黒もタグの文字。
+    def test_long_tag_lines_are_dropped
+      many = (1..200).map {|i| "タグの長い名前その#{i}"}
+
+      assert_equal(:long, @subject.reason(tagged('今日は歌をたくさん聴いた', *many)))
+      assert_nil(@subject.reason(tagged('今日は歌をたくさん聴いた', 'スター・トゥインクル')))
+    end
+
+    # 🔴 **会話を打ち切ったことのある相手には、こちらから話しかけない。**
+    def test_closed_accounts_are_stopped
+      repository = ChatRepository.new(empty_db)
+      subject = OutreachCandidates.new(own_id: '1', followed_by: ->(_) {true})
+      subject.instance_variable_set(:@repository, repository)
+
+      assert_false(subject.send(:default_stopped?, '10'))
+      repository.close_thread('5', '10', 'backstage')
+
+      assert_true(subject.send(:default_stopped?, '10'))
+    end
+
     # 🔴 **本人が本文の中に書いたタグは落とす。**⚠ 既定のタグだけは、本文と同じ行にあっても数えない。
     def test_tags_in_the_body_are_dropped
       assert_equal(:tag, @subject.reason(tagged('今日は散歩に行こうと思う', '企画', inline: true)))

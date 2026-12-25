@@ -31,7 +31,7 @@ module Makoto
       assert_nil(gate.closed_reason(NOW))
     end
 
-    # 🔴 **既定は閉じている**（当てただけでは話しかけ始めない）。⚠ 同梱の設定そのものを見る（手元の local.yaml に左右されない）。
+    # 🔴 **既定は閉じている**（当てただけでは話しかけ始めない）。⚠ 同梱の設定そのものを見る（手元の `config/local.yaml` に左右されない）。
     def test_the_shipped_defaults
       outreach = YAML.load_file(File.join(Environment.dir, 'config/application.yaml')).dig('chat', 'outreach')
 

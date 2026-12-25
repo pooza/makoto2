@@ -147,7 +147,7 @@ module Makoto
     # ⚠ **一覧は CLI 用に別に持ち、痕跡に書かない**（#640）。
     def candidates
       @candidates ||= OutreachCandidates.new(
-        own_id: mastodon.account['id'],
+        own_id: mastodon.own_id,
         followed_by: ->(id) {roster.include?(id)},
       )
       return @candidates

@@ -127,7 +127,6 @@ module Makoto
       assert_raise(Ginseng::ConfigError) {window('strength' => 'medium').strong?}
     end
 
-    # 🔴 **窓が 1 つも無ければ落とす**（空だとどの枠も通る）。
     # #779。⚠ 強さを問わない（夜実況は毎日 20:00〜20:30 の弱い窓）。
     def test_any_cover
       day = Time.new(2026, 12, 24, 15, 0, 0, '+09:00')
@@ -151,6 +150,7 @@ module Makoto
       assert_true(CommentaryWindow.any_cover?(day))
     end
 
+    # 🔴 **窓が 1 つも無ければ落とす**（空だとどの枠も通る）。
     def test_rejects_no_windows
       config['/commentary/windows'] = []
 

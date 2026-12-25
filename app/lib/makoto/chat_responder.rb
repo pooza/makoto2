@@ -83,6 +83,7 @@ module Makoto
     def start
       @thread ||= Thread.new do
         Thread.current.name = 'makoto-chat'
+        wait_for_own_id
         while (item = @queue.pop)
           handle_safely(*item)
         end
@@ -116,12 +117,28 @@ module Makoto
       end
       return true if queued
       logger.warn(chat: 'queue', message: 'dropped', notification_id: notification['id'])
+      keep_opt_out(notification)
       return false
     end
 
     # 1 通を処理する（⚠ テストはこちらを直に呼ぶ）。
     # @return [Symbol] 何をしたか（ログと同じ）
     def handle(notification, received_at = Time.now)
+      result = process(notification, received_at)
+      return result
+    ensure
+      # 🔴 **モデルが読まなかった 1 通でも、「話しかけないで」は聞く**（→ `ChatOptOut`）。⚠ 例外で落ちたときも。
+      keep_opt_out(notification) unless HEARD_RESULTS.include?(result)
+    end
+
+    # @param visibility [String] 渡した投稿のうち最も狭い公開範囲（→ `ChatThread#visibility`・#613）
+    def reply_visibility(visibility)
+      return REPLY_VISIBILITY.fetch(visibility.to_s, 'direct')
+    end
+
+    private
+
+    def process(notification, received_at)
       status = notification['status']
       account = notification['account']
       return done(:unreadable, notification) unless status.is_a?(Hash) && account.is_a?(Hash)
@@ -135,13 +152,6 @@ module Makoto
       return done(:late_in_window, notification) if gate.late?(received_at)
       return respond(account, status, decision, notification, received_at)
     end
-
-    # @param visibility [String] 渡した投稿のうち最も狭い公開範囲（→ `ChatThread#visibility`・#613）
-    def reply_visibility(visibility)
-      return REPLY_VISIBILITY.fetch(visibility.to_s, 'direct')
-    end
-
-    private
 
     # 🔴 **処理し終えた通知の ID を残す**（#610 → `MentionCatchUp`）。⚠⚠ **落ちたときも残す**（PR #633 の Codex の
     # P2）— 残さないと、再起動のあと追いついた同じ通知で LLM をもう一度呼び、回数も重ねて数える。

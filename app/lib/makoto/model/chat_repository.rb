@@ -74,6 +74,11 @@ module Makoto
       return !threads.where(root_id: root_id.to_s, account_id: account_id.to_s).empty?
     end
 
+    # 会話を打ち切ったことのある相手か（→ `OutreachCandidates`）。⚠ 期間は問わない。
+    def closed_account?(account_id)
+      return !threads.where(account_id: account_id.to_s).empty?
+    end
+
     def blocks
       return @db[:chat_block]
     end

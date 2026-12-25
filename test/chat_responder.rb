@@ -11,8 +11,8 @@ module Makoto
         @ancestors = []
       end
 
-      def account
-        return {'id' => OWN}
+      def own_id
+        return OWN
       end
 
       def status_ancestors(_id)
@@ -245,13 +245,110 @@ module Makoto
       WebMock.disable_net_connect!
     end
 
+    # 🔴 **一瞬の不調（502 が 1 回）では、文脈も自分の ID も失わない**（v1.6.0 のリリース前レビュー）。⚠ 200 の HTML を ID と覚えない。
+    def test_a_blip_does_not_lose_the_context
+      config['/http/retry/seconds'] = 0
+      base = config['/mastodon/url']
+      json = {'Content-Type' => 'application/json'}
+      stub_request(:get, "#{base}/api/v1/statuses/9/context")
+        .to_return({status: 502}, {status: 200, headers: json, body: {ancestors: [{id: '1'}]}.to_json})
+      stub_request(:get, "#{base}/api/v1/accounts/verify_credentials").to_return(
+        {status: 200, headers: {'Content-Type' => 'text/html'}, body: '<html id="x">maintenance</html>'},
+        {status: 502}, {status: 200, headers: json, body: {id: OWN}.to_json}
+      )
+      subject = ChatResponder.new
+
+      assert_equal(1, subject.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}).size)
+      assert_raise(Ginseng::GatewayError) {subject.send(:own_id)}
+      assert_equal(OWN, subject.send(:own_id))
+    end
+
+    # ⚠ 応答の JSON が壊れていても、空で答える（例外にしない）。
+    def test_a_broken_context_is_empty
+      stub_request(:get, %r{/api/v1/statuses/9/context}).to_return(status: 200,
+        headers: {'Content-Type' => 'application/json'}, body: '{"ancestors":[{"content":"ひみつ" x')
+
+      assert_empty(ChatResponder.new.send(:ancestors, {'id' => '9', 'in_reply_to_id' => '1'}))
+    end
+
+    # 🔴 **自分の ID が引けるまで待ち、その間に来た 1 通を失わない**（v1.6.0 のリリース前レビュー）。⚠ Sentry へは 1 回だけ。
+    def test_the_thread_waits_for_the_own_id
+      tries = 0
+      reports = []
+      @service.define_singleton_method(:own_id) do
+        tries += 1
+        raise Ginseng::GatewayError, 'mastodon returned 503' if tries < 3
+        OWN
+      end
+      subject = responder
+      subject.define_singleton_method(:lookup_backoff) {0.01}
+      subject.define_singleton_method(:report_error) {|error, **_| reports.push(error)}
+      subject.start
+      subject.call(notification)
+      50.times {@service.posts.empty? ? sleep(0.05) : break}
+
+      assert_equal(1, @service.posts.size)
+      assert_equal(1, reports.size)
+    ensure
+      subject&.stop
+    end
+
+    def opt_out_request(text = 'もう自分から話しかけないでね', **)
+      found = notification(**)
+      found['status']['content'] = "<p>@makoto #{text}</p>"
+      return found
+    end
+
+    # 🔴 **打ち切った会話の中の「話しかけないで」も記録する**（v1.6.0 のリリース前レビュー）。⚠ 返事はしない。
+    def test_opt_out_is_kept_in_a_closed_thread
+      @repository.close_thread('9', '1', 'backstage')
+
+      assert_equal(:closed_thread, responder.handle(opt_out_request))
+      assert_not_nil(@repository.opted_out('1'))
+      assert_empty(@service.posts)
+    end
+
+    # ⚠ モデルが失敗した・ペナルティ中・例外で落ちたときも。
+    def test_opt_out_is_kept_when_the_model_did_not_read_it
+      @model.reply = nil
+
+      assert_equal(:model_failed, responder.handle(opt_out_request(id: '20')))
+      assert_not_nil(@repository.opted_out('1'))
+      @repository.opt_in('1')
+      @repository.save_penalty('1', acct: 'user1', marks: 1, until_at: Time.now + 3600, marked_at: Time.now)
+      responder.handle(opt_out_request(id: '21'))
+
+      assert_not_nil(@repository.opted_out('1'))
+      @repository.opt_in('1')
+      @service.define_singleton_method(:own_id) {raise Ginseng::GatewayError, 'mastodon returned 503'}
+
+      assert_raise(Ginseng::GatewayError) {responder.handle(opt_out_request(id: '22'))}
+      assert_not_nil(@repository.opted_out('1'))
+    end
+
+    # ⚠ モデルが読んで印を付けなかったものは、言葉だけでは記録しない（「話しかけないでほしい人の気持ち」の話など）。
+    def test_words_alone_do_not_override_the_model
+      assert_equal(:respond, responder.handle(opt_out_request))
+      assert_nil(@repository.opted_out('1'))
+    end
+
+    def test_opt_out_words
+      ['そっちから話しかけないで', '話しかけてこないでください', '話しかけるのはやめて', '声をかけなくていいよ', '話しかけんな',
+        'そちらから声かけるのは控えてもらえると'].each do |text|
+        assert_match(ChatOptOut::OPT_OUT_PATTERN, text)
+      end
+      ['話しかけてくれてありがとう', '声をかけてもらえてうれしい', 'おはよう', '疲れたので休まないで働く'].each do |text|
+        assert_not_match(ChatOptOut::OPT_OUT_PATTERN, text)
+      end
+    end
+
     # 🔴 **引く口は短く待ち、投稿の口の待ちと再送は変えない**（#818）。
     def test_the_lookup_service_is_separate_from_the_posting_one
       subject = ChatResponder.new
       lookup = subject.send(:lookup_service).http
       posting = subject.send(:service).http
 
-      assert_equal([config['/chat/lookup/timeout'], 0], [lookup.timeout, lookup.retry_limit])
+      assert_equal([config['/chat/lookup/timeout'], 2], [lookup.timeout, lookup.retry_limit])
       assert_equal([MastodonService.new.http.timeout, MastodonService.new.http.retry_limit],
         [posting.timeout, posting.retry_limit])
       assert_operator(posting.timeout, :>, lookup.timeout)
