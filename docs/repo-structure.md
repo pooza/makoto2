@@ -44,6 +44,7 @@
 | `app/lib/makoto/mention_listener.rb` | メンションの受信（SSE・#29）。受けたものを `ChatResponder` に渡す |
 | `app/lib/makoto/mention_catch_up.rb` | 繋ぎ直したときと起動時に、取りこぼしたメンションに追いつく（#610） |
 | `app/lib/makoto/chat_responder.rb` / `chat_gate.rb` / `chat_skip.rb` / `chat_owner_notice.rb` | チャットボットの返事の流れ（#18）。応答してよいかの門（#510）・見送りの判定・オーナーへの知らせ。🔴 **門は LLM を呼ぶ前に通す** |
+| `app/lib/makoto/outreach_gate.rb` | 自分から話しかける門（#780）。上限・間隔と、候補から 1 件の選び方。🔴 **既定は閉じている**。⚠ 返事の門と違い、決まった文を返さない |
 | `app/lib/makoto/outreach_candidates.rb` | 自分から話しかける候補の絞り込み（#779・設計は #739）。⚠ **LLM を呼ばず、投稿も記録もしない** |
 | `app/lib/makoto/chat_model.rb` / `chat_usage.rb` / `chat_thread.rb` | 返事を LLM に作らせる口と、費用の見積もり、渡す会話の組み立て。⚠ **呼ぶかどうかは決めず、投稿もしない** |
 | `app/lib/makoto/chat_memory.rb` / `chat_news.rb` / `chat_song_facts.rb` | 返事の前に渡す材料（最近の自分の投稿・ニュースの見出し・会話に出た曲の名義） |

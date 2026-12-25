@@ -23,6 +23,8 @@ module Makoto
       '/chat/commentary/deadline',
       '/chat/catch_up/max_age',
       '/chat/outreach/candidate/max_age',
+      '/chat/outreach/limit/account/try_interval',
+      '/chat/outreach/limit/account/post_interval',
       '/chat/model/timeout',
       '/chat/followers/refresh',
       '/chat/memory/refresh',

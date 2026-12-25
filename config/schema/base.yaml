@@ -697,10 +697,35 @@ properties:
         required:
           - enabled
           - max_rounds
-      # 自分から話しかける候補の絞り込み（#779・→ `OutreachCandidates`）。
+      # 自分から話しかける門（#780・→ `OutreachGate`）と候補の絞り込み（#779・→ `OutreachCandidates`）。
       outreach:
         type: object
         properties:
+          enabled:
+            type: boolean
+          limit:
+            type: object
+            properties:
+              try_per_day:
+                type: integer
+                minimum: 1
+              post_per_day:
+                type: integer
+                minimum: 1
+              account:
+                type: object
+                properties:
+                  try_interval:
+                    type: string
+                  post_interval:
+                    type: string
+                required:
+                  - try_interval
+                  - post_interval
+            required:
+              - try_per_day
+              - post_per_day
+              - account
           candidate:
             type: object
             properties:
@@ -722,6 +747,8 @@ properties:
               - max_length
               - ignore_tags
         required:
+          - enabled
+          - limit
           - candidate
       # 返事を作る LLM（#18・→ `ChatModel`）。
       model:
