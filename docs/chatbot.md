@@ -113,6 +113,16 @@
 - **試すのは `bin/makoto chat try TEXT [--thread FILE]`**（投稿しない・門も通らない・⚠ **課金あり**）
 - ⚠ **Ruby SDK の出力形式の属性名は `format_`**（`api_name: :format`）。⚠ ハッシュの `format:` が API の `format` に乗ることは、webmock で本文を見るテストで確かめてある（`test/chat_model.rb`）
 
+## 自分から話しかける一言を作る口（2026-12-25・#781）
+
+設計は #739、門は [design.md](design.md)「自分から話しかける門」。⚠ **まだ常駐からは呼ばれない**（#783）。
+
+- `ChatModel#reach_out` は、返事と同じモデル・指示書・出力の形で 1 回呼び、最後に場面の指示書（`config/chat/outreach.md`）を足す。🔴 **空の返事 ＝ 話しかけない。**悪戯の印は捨てる
+- 🔴 **返事とキャッシュを分け合う。**場面の指示書はキャッシュの印より後ろに置く。⚠ この場面のために `persona.md`・`reply_format.md` を書き換えない
+- 試す道具（どれも投稿しない・課金あり・門の回数に数えない）: `bin/makoto outreach try TEXT` と `bin/makoto outreach eval`
+- 🔴 **指示書を書き換えたら `outreach eval` を回し直す。**合格の線は「控える例題（`config/chat/outreach_examples.yaml` の `silent`）が全部空」。話しかけてよい例題は、空でも不合格にしない
+- 実測（`bydo`・2026-12-25）: 例題 35 件で 約 $0.58（1 件 約 $0.016・キャッシュが読めたとき）。続けて流した `chat try` も、キャッシュを読めていた
+
 ## ⚠ Claude Max の契約枠では API は使えない
 
 **Max プランは claude.ai / Claude Code / デスクトップアプリ向けで、API 利用は含まれない。** MAKOTO が API を叩く分は Developer Platform 側の従量課金になる（別勘定）。「Max が余っているからその枠で」は成立しないので、API クレジットを別に用意する。
