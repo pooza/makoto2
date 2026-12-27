@@ -90,6 +90,11 @@ module Makoto
       return nil
     end
 
+    # いま繋がっていて、取りこぼしにも追いついたか（#839 → `OutreachWorker`）。
+    def ready?
+      return @connected == true
+    end
+
     def stopping?
       return @stopping
     end
@@ -118,6 +123,9 @@ module Makoto
     rescue => e
       @failures += 1
       log_failure(e)
+    ensure
+      # ⚠ 切れたら、次に追いつくまで `ready?` ではない（繋ぎ直しの待ちの間も）。
+      @connected = false
     end
 
     # 次に繋ぐまでの秒数。`base * 2 ** (n - 1)` を `max` で頭打ち。

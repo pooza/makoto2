@@ -19,7 +19,8 @@ module Makoto
     end
 
     # スイッチが入っているか。🔴 **値が空なら閉じている**（#839）。⚠⚠ `enabled:` のように値を書かないと上流の `[]` は
-    # `ConfigError` を上げ、常駐が起き上がらなかった。⚠ 空の値は schema の検査（`validation_errors`）が言う。
+    # `ConfigError` を上げ、常駐が起き上がらなかった。⚠ 空の値は schema の検査（`validation_errors`）が言う
+    # （「必須のキーが無い」という形で。🔴 必須でないキーは言わないので、スイッチを足したら schema の `required` にも足す）。
     # ⚠ **キーそのものが無いときは、これまでどおり例外**（パスの書き間違いを「閉じている」に化けさせない）。
     def on?(key)
       return false if blank_value?(key)
@@ -63,7 +64,7 @@ module Makoto
     # （`deadline` / `timeout` は全員に黙る・`streaming/stale` は `makoto status` が落ちる）。
     # ⚠ **無いキーは見ない**（必須かどうかは schema の役目）。
     #
-    # @param values [#key?, #[]] ⚠ テストが差し替える（平たいキーの Hash）
+    # @param values [#key?, #fetch] ⚠ テストが差し替える（平たいキーの Hash）
     # @return [Array<String>]
     def duration_errors(values = self)
       found = DURATION_KEYS.filter_map do |key|
@@ -88,7 +89,7 @@ module Makoto
     # 拾えず、候補が 1 件も通らないか、見る前に古くなる投稿が出る（どちらも黙って話しかけなくなる）。
     # ⚠ 読めない値は見ない（ほかの検査が言う）。
     #
-    # @param values [#key?, #[]] ⚠ テストが差し替える（平たいキーの Hash）
+    # @param values [#key?, #fetch] ⚠ テストが差し替える（平たいキーの Hash）
     # @return [Array<String>]
     def relation_errors(values = self)
       found = []

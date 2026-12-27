@@ -47,8 +47,10 @@ module Makoto
       return ChatModel::Reply.new(text:, marks: [], usage: {})
     end
 
-    def worker(**)
-      return OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model, **)
+    def worker(ready: -> {true}, **)
+      subject = OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model, **)
+      subject.ready = ready
+      return subject
     end
 
     def counts
@@ -204,6 +206,23 @@ module Makoto
 
       assert_empty(@service.posts)
       assert_equal(0, @repository.count(:outreach, Time.now - 60))
+    end
+
+    # 🔴 **届いたメンションを処理し終えるまで話しかけない**（#839 — その中に「話しかけないで」がありうる）。
+    def test_it_waits_until_mentions_are_handled
+      assert_equal(:closed, worker(ready: -> {false}).patrol)
+      assert_empty(@model.texts)
+      answers = [true, false]
+
+      assert_equal(:dropped, worker(ready: -> {answers.shift}).patrol)
+      assert_empty(@service.posts)
+    end
+
+    # 🔴 **確かめ方を渡し忘れたら、話しかけない側に倒れる。**
+    def test_it_is_closed_without_a_ready_check
+      subject = OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model)
+
+      assert_equal(:closed, subject.patrol)
     end
 
     def test_nothing_passed_does_not_call_the_model

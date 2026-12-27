@@ -57,7 +57,11 @@ module Makoto
     def include_recent?(account_id)
       raise Ginseng::GatewayError, 'followers: not loaded yet' if resting?
       found = include?(account_id)
-      raise Ginseng::GatewayError, 'followers: outdated' if outdated?
+      if outdated?
+        # 🔴 **黙って話しかけなくなるので、痕跡に残す**（#839 → `makoto status`）。
+        trace(:record_followers_outdated)
+        raise Ginseng::GatewayError, 'followers: outdated'
+      end
       return found
     end
 
@@ -123,7 +127,7 @@ module Makoto
         @loaded_at = @fetched_at = @clock.call
       end
       logger.info(chat: 'followers', count: ids.size)
-      trace(:clear_followers_unloaded)
+      trace(:clear_followers_failures)
       return ids.size
     rescue => e
       # ⚠ 前の一覧があれば使い続ける。⚠⚠ **無ければ `include?` が例外にする**（→ クラスの冒頭）。

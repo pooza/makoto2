@@ -56,6 +56,7 @@ module Makoto
 
     # 🔴 **話しかける側は、古すぎる一覧を信じない**（#839）。⚠ 返事の側（`include?`）は前の一覧を使い続ける。
     def test_an_outdated_list_is_not_used_to_reach_out
+      FileUtils.rm_f(Heartbeat.path)
       fail_now = false
       subject = roster(fetcher: -> {fail_now ? raise(Ginseng::GatewayError, 'down') : @list})
 
@@ -66,12 +67,18 @@ module Makoto
       assert_true(subject.include_recent?('1'))
       @now += 3601
 
+      assert_nil(Heartbeat.followers_outdated_since)
       assert_raise(Ginseng::GatewayError) {subject.include_recent?('1')}
+      # 🔴 **黙ってやめない**（→ `makoto status`）。
+      assert_not_nil(Heartbeat.followers_outdated_since)
       assert_true(subject.include?('1'))
       fail_now = false
       @now += 3600
 
       assert_true(subject.include_recent?('1'))
+      assert_nil(Heartbeat.followers_outdated_since)
+    ensure
+      FileUtils.rm_f(Heartbeat.path)
     end
 
     # 🔴 **一度も引けていないとき、候補の数だけ続けて引き直さない**（#839）。⚠ 返事の側は毎回引き直す。

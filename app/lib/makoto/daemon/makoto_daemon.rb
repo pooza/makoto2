@@ -158,7 +158,9 @@ module Makoto
     end
 
     def outreach_worker
-      return @outreach_worker ||= OutreachWorker.new
+      # 🔴 **話しかけてよいのは、取りこぼしに追いつき、返事の待ち行列も空のときだけ**（#839）。
+      ready = -> {mention_listener.ready? && chat_responder&.idle?}
+      return @outreach_worker ||= OutreachWorker.new.tap {|worker| worker.ready = ready}
     end
 
     # ⚠ **返事をしないなら nil**（受信はログに出すだけ・#29 の形）。

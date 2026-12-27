@@ -843,6 +843,26 @@ module Makoto
       Scheduler.instance.thread_watch = nil
     end
 
+    # 🔴 **話しかけてよいのは、受信に追いつき、返事の待ち行列も空のときだけ**（#839）。
+    def test_outreach_waits_for_mentions
+      listener = Struct.new(:ready?).new(false)
+      responder = Struct.new(:idle?).new(true)
+      @daemon.define_singleton_method(:mention_listener) {listener}
+      @daemon.define_singleton_method(:chat_responder) {responder}
+      ready = @daemon.outreach_worker.instance_variable_get(:@ready)
+
+      assert_false(ready.call)
+      listener[:ready?] = true
+
+      assert_true(ready.call)
+      responder[:idle?] = false
+
+      assert_false(ready.call)
+      @daemon.define_singleton_method(:chat_responder) {nil}
+
+      assert_nil(ready.call)
+    end
+
     def test_threads_are_wired_without_a_responder
       listener = wire(@daemon, nil)
 

@@ -18,11 +18,13 @@ module Makoto
     # ⚠ **確かめられなくても常駐は止めない**（`validate_config` と同じ扱い）。
     def check_database
       @database_behind = Database.behind
+      if @database_behind
+        # ⚠ 痕跡より先に（痕跡を書けなくても、理由はログと Sentry に残す）。
+        error = Ginseng::ConfigError.new("database: schema is behind (#{@database_behind})")
+        logger.error(daemon: app_name, error: error)
+        report_error(error, daemon: app_name)
+      end
       Heartbeat.record_database_behind(@database_behind)
-      return nil unless @database_behind
-      error = Ginseng::ConfigError.new("database: schema is behind (#{@database_behind})")
-      logger.error(daemon: app_name, error: error)
-      report_error(error, daemon: app_name)
       return nil
     rescue => e
       logger.error(daemon: app_name, error: e)

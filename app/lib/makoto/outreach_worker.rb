@@ -21,6 +21,10 @@ module Makoto
 
     attr_reader :thread
 
+    # 届いたメンションを処理し終えているか（`-> Boolean`・#839 → `MakotoDaemon#outreach_worker`）。
+    # 🔴 **渡さなければ話しかけない。**
+    attr_writer :ready
+
     # @param service [MastodonService, nil] ⚠ テストが差し替える
     # @param gate [OutreachGate, nil] ⚠ テストが差し替える
     # @param candidates [OutreachCandidates, nil] ⚠ テストが差し替える
@@ -31,6 +35,7 @@ module Makoto
       @gate = gate
       @candidates = candidates
       @model = model
+      @ready = -> {false}
       @sleeper = sleeper || ->(seconds) {sleep(seconds)}
       @stopping = false
     end
@@ -87,7 +92,8 @@ module Makoto
     end
 
     # 🔴 **起き上がって 1 回目は、間隔を置いてから**（#839）。⚠⚠ 直後は、止まっていた間のメンションに追いつく
-    # （→ `MentionCatchUp`）ので、その中の「話しかけないで」を処理する前に、同じ人へ話しかけうる。
+    # （→ `MentionCatchUp`）ので、その中の「話しかけないで」を処理する前に、同じ人へ話しかけうる。⚠ 間隔を過ぎても
+    # 追いついていなければ、`patrol` が見送る（`not_ready`）。
     def run
       until @stopping
         @sleeper.call(interval)
@@ -99,6 +105,8 @@ module Makoto
     # @return [Symbol] 結果（ログと同じ）
     def patrol
       closed = gate.closed_reason
+      # 🔴 **届いたメンションを処理し終えるまで話しかけない**（#839）。⚠⚠ その中に「話しかけないで」がありうる。
+      closed ||= :not_ready unless @ready.call
       return done(:closed, reason: closed) if closed
       reasons = service.home_timeline.to_h {|status| [status, candidates.reason(status)]}
       passed = reasons.select {|_, reason| reason.nil?}.keys
@@ -132,6 +140,7 @@ module Makoto
       return done(:failed, status_id: status['id']) unless reply
       return done(:silent, status_id: status['id']) if reply.silent?
       reason = candidates.reason(status)
+      reason ||= :not_ready unless @ready.call
       return done(:dropped, status_id: status['id'], reason: reason) if reason
       gate.record_post(status)
       result = draft? ? draft(status, reply.text) : post(status, reply.text)

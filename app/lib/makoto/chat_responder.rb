@@ -121,6 +121,11 @@ module Makoto
       return false
     end
 
+    # 受けた通知を、すべて処理し終えているか（処理の最中の 1 通も数える・#839 → `OutreachWorker`）。
+    def idle?
+      return @pending_lock.synchronize {@pending.empty?}
+    end
+
     # 1 通を処理する（⚠ テストはこちらを直に呼ぶ）。
     # @return [Symbol] 何をしたか（ログと同じ）
     def handle(notification, received_at = Time.now)
