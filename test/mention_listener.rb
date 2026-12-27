@@ -259,5 +259,25 @@ module Makoto
 
       assert_equal(2, calls)
     end
+
+    # 🔴 **追いつくまでと、切れてからは `ready?` ではない**（#839 → `OutreachWorker`）。
+    def test_ready_only_while_connected_and_caught_up
+      seen = []
+      listener = nil
+      opener = lambda do |*, &block|
+        seen.push(listener.ready?)
+        block.call(":thump\n\n")
+        seen.push(listener.ready?)
+      end
+      listener = MentionListener.new(service: service, opener: opener)
+      results = [false, 0]
+      listener.catch_up = -> {results.shift}
+
+      assert_false(listener.ready?)
+      2.times {listener.listen}
+
+      assert_equal([false, false, false, true], seen)
+      assert_false(listener.ready?)
+    end
   end
 end

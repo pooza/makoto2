@@ -96,7 +96,6 @@ module Makoto
       assert_equal(examples.size, examples.uniq {|example| example['text']}.size)
     end
 
-    # #782。⚠ 載せたときの acct が変わっていても、ID で外せる。
     # 🔴 **Mastodon が落ちていても、例外をそのまま出さない**（#839）。
     def test_off_and_on_when_mastodon_is_down
       subject = OutreachCommand.new
@@ -112,6 +111,7 @@ module Makoto
       end
     end
 
+    # #782。⚠ 載せたときの acct が変わっていても、ID で外せる。
     def test_off_on_and_list
       subject = OutreachCommand.new
       subject.instance_variable_set(:@repository, ChatRepository.new(empty_db))

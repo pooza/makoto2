@@ -62,7 +62,7 @@ module Makoto
     # ⚠ **前から 2 つまで**（`scheduler:tick post:song` のように、どこで落ちたかが分かる粒度）。
     LABEL_KEYS = [
       :daemon, :scheduler, :track, :mastodon, :sentry, :time_travel, :post, :config,
-      :chat, :outreach, :stream, :follow, :monitor, :cure_api
+      :chat, :outreach, :stream, :follow, :monitor, :cure_api, :hashtag
     ].freeze
 
     # @param lines [Enumerable<String>] ログの行。⚠ **JSON でない行は捨てる**
