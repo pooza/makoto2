@@ -251,9 +251,19 @@ module Makoto
     end
 
     def test_it_is_disabled_without_a_key
-      config['/anthropic/api_key'] = ' '
+      # ⚠ `api_key:` と値だけ消しても例外にしない（常駐ごと起き上がらなかった・#839）。
+      [' ', '', nil].each do |value|
+        config['/anthropic/api_key'] = value
 
-      assert_false(ChatModel.enabled?)
+        assert_false(ChatModel.enabled?)
+      end
+    end
+
+    # ⚠ `workspace_id:` と値だけ消しても、名指ししないだけ（#839）。
+    def test_a_blank_workspace_is_not_named
+      config['/anthropic/workspace_id'] = nil
+
+      assert_empty(@model.send(:request_options))
     end
 
     def test_cost

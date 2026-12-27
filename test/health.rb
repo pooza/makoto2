@@ -725,7 +725,28 @@ module Makoto
 
       assert_equal(["followers have not been loaded since #{now.getlocal.iso8601}"],
         health(pid: Process.pid).chat_warnings)
-      Heartbeat.clear_followers_unloaded
+      Heartbeat.clear_followers_failures
+
+      assert_empty(health(pid: Process.pid).chat_warnings)
+    end
+
+    # 🔴 **一覧が古すぎて話しかけるのをやめていれば言う**（#839）。⚠ 話しかける側を閉じているなら言わない。
+    def test_outdated_followers_are_a_warning
+      config['/chat/enabled'] = true
+      config['/anthropic/api_key'] = 'sk-ant-test'
+      config['/chat/outreach/enabled'] = true
+      config['/streaming/enabled'] = true
+      beat
+      Heartbeat.record_followers_outdated(now: now)
+      Heartbeat.record_followers_outdated(now: now + 3600)
+
+      assert_equal(["outreach is stopped: followers are outdated since #{now.getlocal.iso8601}"],
+        health(pid: Process.pid).chat_warnings)
+      config['/chat/outreach/enabled'] = false
+
+      assert_empty(health(pid: Process.pid).chat_warnings)
+      config['/chat/outreach/enabled'] = true
+      Heartbeat.clear_followers_failures
 
       assert_empty(health(pid: Process.pid).chat_warnings)
     end

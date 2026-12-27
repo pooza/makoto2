@@ -90,6 +90,8 @@ module Makoto
     def self.enabled?
       config = Config.instance
       return false unless config.key?('/anthropic/api_key')
+      # ⚠ `api_key:` と値だけ消しても「キー無し」（`[]` は例外を上げ、常駐ごと起き上がらなかった・#839）。
+      return false if config.blank_value?('/anthropic/api_key')
       return !config['/anthropic/api_key'].to_s.strip.empty?
     end
 
@@ -192,7 +194,7 @@ module Makoto
     # 🔴 **いまと最近の自分の投稿は、キャッシュの印より後ろに足す**（#624 / #652 → `ChatMemory`）。
     # ⚠ 1 回の返事の中（道具の往復）では同じものを使う。
     def memory_blocks
-      return [] unless config['/chat/memory/enabled'] == true
+      return [] unless config.on?('/chat/memory/enabled')
       return [{type: 'text', text: memory.to_prompt}]
     end
 
@@ -218,7 +220,7 @@ module Makoto
     end
 
     def tools_enabled?
-      return config['/chat/tools/enabled'] == true
+      return config.on?('/chat/tools/enabled')
     end
 
     def max_rounds
@@ -262,6 +264,7 @@ module Makoto
     # 🔴 **ワークスペースに紐づいていないキーは、使うワークスペースをヘッダーで名指しする**
     # （無いと 400「This API key is not scoped to a workspace」・2026-10-20 に評価の道具で踏んだ）。
     def request_options
+      return {} if config.blank_value?('/anthropic/workspace_id')
       workspace = optional_config('/anthropic/workspace_id')
       return {} if workspace.to_s.empty?
       return {extra_headers: {'anthropic-workspace-id' => workspace.to_s}}

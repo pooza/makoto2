@@ -147,7 +147,7 @@ module Makoto
     end
 
     def news_prompt(now)
-      return nil unless config['/chat/news/enabled'] == true
+      return nil unless config.on?('/chat/news/enabled')
       return (@news ||= ChatNews.new).to_prompt(now)
     end
 

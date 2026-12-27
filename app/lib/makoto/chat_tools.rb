@@ -115,7 +115,7 @@ module Makoto
     # 渡す道具の定義。🔴 **ニュースを切っている間は `read_news` を渡さない**（呼ばれるたびに設定エラーが Sentry に
     # 積まれていた・v1.2.0 のリリース前レビューの黄）。
     def self.definitions
-      return DEFINITIONS if Config.instance['/chat/news/enabled'] == true
+      return DEFINITIONS if Config.instance.on?('/chat/news/enabled')
       return DEFINITIONS.reject {|definition| definition[:name] == 'read_news'}
     end
 
@@ -183,7 +183,7 @@ module Makoto
     # 🔴 **読みに行く先は、見出しに当たった記事の URL だけ**（モデルから URL を受け取らない・#654 → `ChatArticle`）。
     # ⚠ 見出しに当たらなければ空配列（読まない）。
     def read_news(query)
-      raise Ginseng::ConfigError, 'news is disabled' unless config['/chat/news/enabled'] == true
+      raise Ginseng::ConfigError, 'news is disabled' unless config.on?('/chat/news/enabled')
       headline = (@news ||= ChatNews.new).find(query)
       return [] unless headline
       article = (@article ||= ChatArticle.new).read(headline.url)

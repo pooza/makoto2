@@ -586,15 +586,18 @@ module Makoto
       subject = responder
       subject.define_singleton_method(:handle) {|*| :respond}
 
+      assert_true(subject.idle?)
       assert_true(subject.call(notification.merge('id' => '20')))
       assert_true(subject.call(notification.merge('id' => '11')))
       subject.send(:handle_safely, notification.merge('id' => '20'), Time.now)
 
       assert_equal('10', Heartbeat.notification_id)
+      assert_false(subject.idle?)
 
       subject.send(:handle_safely, notification.merge('id' => '11'), Time.now)
 
       assert_equal('20', Heartbeat.notification_id)
+      assert_true(subject.idle?)
     ensure
       FileUtils.rm_f(Heartbeat.path)
     end

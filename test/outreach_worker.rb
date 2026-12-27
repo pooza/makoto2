@@ -47,8 +47,10 @@ module Makoto
       return ChatModel::Reply.new(text:, marks: [], usage: {})
     end
 
-    def worker(**)
-      return OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model, **)
+    def worker(ready: -> {true}, **)
+      subject = OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model, **)
+      subject.ready = ready
+      return subject
     end
 
     def counts
@@ -206,6 +208,23 @@ module Makoto
       assert_equal(0, @repository.count(:outreach, Time.now - 60))
     end
 
+    # 🔴 **届いたメンションを処理し終えるまで話しかけない**（#839 — その中に「話しかけないで」がありうる）。
+    def test_it_waits_until_mentions_are_handled
+      assert_equal(:closed, worker(ready: -> {false}).patrol)
+      assert_empty(@model.texts)
+      answers = [true, false]
+
+      assert_equal(:dropped, worker(ready: -> {answers.shift}).patrol)
+      assert_empty(@service.posts)
+    end
+
+    # 🔴 **確かめ方を渡し忘れたら、話しかけない側に倒れる。**
+    def test_it_is_closed_without_a_ready_check
+      subject = OutreachWorker.new(service: @service, gate: @gate, candidates: @candidates, model: @model)
+
+      assert_equal(:closed, subject.patrol)
+    end
+
     def test_nothing_passed_does_not_call_the_model
       @candidates.reasons = [:tag]
 
@@ -232,14 +251,48 @@ module Makoto
       waits = []
       subject = nil
       sleeper = lambda do |seconds|
-        waits.push(seconds)
-        subject.stop if waits.size == 2
+        waits.push([seconds, calls])
+        subject.stop if waits.size == 3
       end
       subject = worker(sleeper:)
       subject.run
 
+      # 🔴 **1 回目の前にも間隔を置く**（#839 — 起動直後は、たまったメンションの「話しかけないで」を先に処理する）。
+      assert_equal([[600, 0], [600, 1], [600, 2]], waits)
       assert_equal(2, calls)
-      assert_equal([600, 600], waits)
+    end
+
+    # 🔴 **値を空にしても、常駐が落ちず、話しかけない側・下書きの側に倒れる**（#839）。
+    def test_blank_values_are_safe
+      config['/chat/outreach/draft'] = nil
+
+      assert_equal(:draft, OutreachWorker.mode)
+      config['/chat/outreach/interval'] = nil
+
+      assert_equal(600, worker.send(:interval))
+      ['/chat/outreach/enabled', '/chat/enabled', '/streaming/enabled'].each do |key|
+        config[key] = nil
+
+        assert_equal(:off, OutreachWorker.mode, key)
+        config[key] = true
+      end
+    end
+
+    # 🔴 **開けたつもりなのに閉じている理由を言う**（#839）。
+    def test_state
+      assert_equal('on', OutreachWorker.state)
+      {'/chat/enabled' => 'chat', '/streaming/enabled' => 'streaming'}.each do |key, name|
+        config[key] = false
+
+        assert_equal("off (#{name} is disabled)", OutreachWorker.state)
+        config[key] = true
+      end
+      config['/anthropic/api_key'] = ''
+
+      assert_equal('off (no API key)', OutreachWorker.state)
+      config['/chat/outreach/enabled'] = false
+
+      assert_equal('off', OutreachWorker.state)
     end
 
     # 🔴 **閉じているときはスレッドを起こさない。**

@@ -40,6 +40,22 @@ module Makoto
       assert_equal(1, db.fetch('PRAGMA foreign_keys').first[:foreign_keys])
     end
 
+    # 🔴 **DB の版がコードより古いことを見分ける**（#839）。⚠ 新しい（前の版へ戻した）のは言わない。
+    def test_behind
+      latest = Dir.glob(File.join(Environment.dir, 'app/migration/*.rb')).size
+
+      assert_equal("0 < #{latest}", Database.behind(db))
+      Database.migrate(db)
+
+      assert_nil(Database.behind(db))
+      db[:schema_info].update(version: latest - 1)
+
+      assert_equal("#{latest - 1} < #{latest}", Database.behind(db))
+      db[:schema_info].update(version: latest + 1)
+
+      assert_nil(Database.behind(db))
+    end
+
     # 🔴 **常駐が掴む接続が、投稿の経路の使うものと同じであること。**
     # ⚠⚠ **別の接続を作っていたのが緑 5 の中身。**
     def test_the_daemon_uses_the_shared_connection

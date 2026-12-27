@@ -50,6 +50,8 @@
 | `app/lib/makoto/chat_model.rb` / `chat_usage.rb` / `chat_thread.rb` | 返事を LLM に作らせる口と、費用の見積もり、渡す会話の組み立て。⚠ **呼ぶかどうかは決めず、投稿もしない** |
 | `app/lib/makoto/chat_memory.rb` / `chat_news.rb` / `chat_song_facts.rb` | 返事の前に渡す材料（最近の自分の投稿・ニュースの見出し・会話に出た曲の名義） |
 | `app/lib/makoto/chat_tools.rb` / `chat_cure_lists.rb` / `chat_precure.rb` / `chat_themes.rb` / `chat_tool_notes.rb` / `chat_article.rb` | 返事の途中でモデルが引く道具（#623）と、その中身（cure-api の一覧・プリキュア・曲の役割・調べきれなかったことの知らせ・記事の本文） |
+| `app/lib/makoto/daemon/database_check.rb` | 起き上がったときに DB に繋ぎ、版がコードより古くないかを確かめる（#839） |
+| `app/lib/makoto/health_database.rb` | DB の版が古いまま起き上がったことの warning（#839） |
 | `app/lib/makoto/health_outreach.rb` | 自分から話しかける側の見回りが落ち続けていることの warning |
 | `app/lib/makoto/chat_context.rb` | 返事の前に Mastodon から引くもの（祖先・自分の ID）と、その締め切り（#818） |
 | `app/lib/makoto/chat_lookup.rb` | 返事の途中で引く外の口の待ち方（短く待ち、再送しない・実際の時間で締め切る・#680 / #803） |

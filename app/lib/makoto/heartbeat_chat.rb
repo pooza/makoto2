@@ -57,9 +57,24 @@ module Makoto
       end
     end
 
-    def clear_followers_unloaded
-      return nil unless stored.key?(:followers_unloaded_since)
-      return update {|record| record.except(:followers_unloaded_since)}
+    # 🔴 **一覧が古すぎて、こちらから話しかけるのをやめていること**（#839 → `FollowerRoster#include_recent?`）。⚠ 引けたら消える。
+    # ⚠ **まだ書いていないときだけ書く**（候補の数だけ呼ばれる）。
+    def record_followers_outdated(now: nil)
+      return nil if stored.key?(:followers_outdated_since)
+      return update do |record|
+        record.merge(followers_outdated_since: (now || Time.now).getutc.iso8601)
+      end
+    end
+
+    def followers_outdated_since
+      return parse_time(stored[:followers_outdated_since])
+    end
+
+    # ⚠ **書いてあるときだけ書き直す。**
+    def clear_followers_failures
+      keys = [:followers_unloaded_since, :followers_outdated_since]
+      return nil unless keys.any? {|key| stored.key?(key)}
+      return update {|record| record.except(*keys)}
     end
 
     def followers_unloaded_since
@@ -118,6 +133,17 @@ module Makoto
 
     def outreach_failed_since
       return parse_time(stored[:outreach_failed_since])
+    end
+
+    # 起き上がったときに DB の版が古かったこと（#839）。⚠ **毎回書き直す**（古くなければ消す）。
+    def record_database_behind(behind)
+      return update do |record|
+        record.except(:database_behind).merge({database_behind: behind}.compact)
+      end
+    end
+
+    def database_behind
+      return stored[:database_behind]
     end
 
     # 🔴 **外すフォローが歯止めを超えて止まっていること**（#614）。⚠ 歯止めの内に戻るか、人が通したら消える。

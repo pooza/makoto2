@@ -404,10 +404,12 @@ module Makoto
         '{"scheduler":"tick","post":"song","error":{"message":"boom"}}',
         '{"scheduler":"tick","error":{"message":"boom"}}',
         '{"track":"history","post":"song","error":{"message":"database is locked"}}',
+        '{"outreach":"patrol","error":{"message":"boom"}}',
+        '{"chat":"respond","error":{"message":"boom"}}',
       ]
       subject = report(*lines, HEARTBEAT, SUCCESS)
 
-      assert_equal({'post:song' => 1, 'scheduler:tick post:song' => 1, 'scheduler:tick' => 1,
+      assert_equal({'outreach:patrol' => 1, 'chat:respond' => 1, 'post:song' => 1, 'scheduler:tick post:song' => 1, 'scheduler:tick' => 1,
         'track:history post:song' => 1}, subject.unclassified)
       assert_true(subject.red?)
       assert_include(subject.to_s, '🔴 track:history post:song: 1 行')

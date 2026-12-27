@@ -812,6 +812,57 @@ module Makoto
       Scheduler.instance.thread_watch = nil
     end
 
+    # 🔴 **DB の版が古ければ、返事と話しかける側を起こさない**（#839）。⚠ 投稿は止めない・Sentry と `makoto status` に出す。
+    def test_an_old_database_stops_the_chat_only
+      reports = []
+      @daemon.define_singleton_method(:report_error) {|error, **_| reports.push(error.message)}
+      behind = Database.method(:behind)
+      Database.define_singleton_method(:behind) {|*| '9 < 11'}
+      @daemon.send(:check_database)
+
+      assert_equal(['database: schema is behind (9 < 11)'], reports)
+      assert_match(/behind at start \(9 < 11\)/, Health.new.send(:database_warnings).first)
+      config['/chat/enabled'] = true
+      config['/streaming/enabled'] = true
+      config['/anthropic/api_key'] = 'sk-ant-test'
+
+      assert_true(ChatResponder.enabled?)
+      assert_nil(@daemon.chat_responder)
+      outreach = Struct.new(:thread).new(nil)
+      outreach.define_singleton_method(:start) {raise 'started'}
+      @daemon.define_singleton_method(:outreach_worker) {outreach}
+      wire(@daemon, nil)
+      @daemon.singleton_class.send(:remove_method, :chat_responder)
+      Database.define_singleton_method(:behind) {|*| nil}
+      @daemon.send(:check_database)
+
+      assert_empty(Health.new.send(:database_warnings))
+      assert_kind_of(ChatResponder, @daemon.chat_responder)
+    ensure
+      Database.define_singleton_method(:behind, behind)
+      Scheduler.instance.thread_watch = nil
+    end
+
+    # 🔴 **話しかけてよいのは、受信に追いつき、返事の待ち行列も空のときだけ**（#839）。
+    def test_outreach_waits_for_mentions
+      listener = Struct.new(:ready?).new(false)
+      responder = Struct.new(:idle?).new(true)
+      @daemon.define_singleton_method(:mention_listener) {listener}
+      @daemon.define_singleton_method(:chat_responder) {responder}
+      ready = @daemon.outreach_worker.instance_variable_get(:@ready)
+
+      assert_false(ready.call)
+      listener[:ready?] = true
+
+      assert_true(ready.call)
+      responder[:idle?] = false
+
+      assert_false(ready.call)
+      @daemon.define_singleton_method(:chat_responder) {nil}
+
+      assert_nil(ready.call)
+    end
+
     def test_threads_are_wired_without_a_responder
       listener = wire(@daemon, nil)
 

@@ -49,7 +49,7 @@ module Makoto
 
     # フォローを返すか（設定）。
     def self.follow_back?
-      return Config.instance['/chat/follow/enabled'] == true
+      return Config.instance.on?('/chat/follow/enabled')
     end
 
     # 突き合わせのスレッドを起こすか。⚠ フォローの通知は受信の口で受けるので、受信を切ってあれば起こさない。

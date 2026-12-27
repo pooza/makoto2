@@ -82,6 +82,8 @@ module Makoto
       end
       repository.block(found['id'], found['acct'], note: options[:note])
       puts "blocked: @#{found['acct']} (id: #{found['id']})"
+    rescue Ginseng::Error => e
+      fail_with("アカウントを調べられませんでした: #{error_message(e)}")
     end
 
     desc 'unblock ACCT', '返事をしない相手から外す'
@@ -95,6 +97,8 @@ module Makoto
       end
       repository.unblock(row[:account_id])
       puts "unblocked: @#{row[:acct]}"
+    rescue Ginseng::Error => e
+      fail_with("アカウントを調べられませんでした: #{error_message(e)}")
     end
 
     # 🔴 **外すフォローの歯止めを超えて止まったときの口**（#614・2026-11-10 オーナー判断）。⚠ 既定は見るだけ。
