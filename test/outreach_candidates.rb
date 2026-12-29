@@ -150,8 +150,22 @@ module Makoto
       tag = '<a href="https://mk.example/tags/a" rel="nofollow noopener" target="_blank">#プリキュア</a>'
       link = '<a href="https://example.com/a">記事</a>'
 
-      assert_nil(@subject.reason(status(content: "<p>今日は歌をたくさん聴いた<br>#{tag}</p>")))
-      assert_equal(:url, @subject.reason(status(content: "<p>今日は歌をたくさん聴いた#{link}<br>#{tag}</p>")))
+      tags = [{'name' => 'プリキュア'}]
+
+      assert_nil(@subject.reason(status(content: "<p>今日は歌をたくさん聴いた<br>#{tag}</p>", tags:)))
+      assert_equal(:url, @subject.reason(status(content: "<p>今日は歌をたくさん聴いた#{link}<br>#{tag}</p>", tags:)))
+    end
+
+    # 🔴 **タグに見えるだけの、記事へのリンクは落とす**（#852）。⚠ 全角・大文字のタグは、そろえて比べる。
+    def test_links_that_look_like_tags_are_dropped
+      body = '<p>今日は歌をたくさん聴いた</p>'
+      link = ->(text) {%(<p><a href="https://example.com/news">#{text}</a></p>)}
+      tags = [{'name' => 'precure'}]
+
+      assert_equal(:url, @subject.reason(status(content: body + link.call('#ニュース'))))
+      assert_equal(:url, @subject.reason(status(content: body + link.call('#ニュース'), tags:)))
+      assert_nil(@subject.reason(status(content: body + link.call('#Precure'), tags:)))
+      assert_nil(@subject.reason(status(content: body + link.call('＃ＰＲＥＣＵＲＥ'), tags:)))
     end
 
     # ⚠ タグを並べて長さの上限をすり抜けない。⚠ 中黒もタグの文字。
