@@ -163,10 +163,14 @@ python3 seed/itunes_corpus.py --dry-run   # 報告は track_report.md（seed/ �
 gh issue list --repo pooza/hadlar --state open --search "makoto2 in:body" --json number,title,labels \
   --jq '.[] | "hadlar#\(.number) \(.title) [\([.labels[].name] | join(","))]"'
 gh issue list --state open --search "hadlar in:body"   # 向こうから来た依頼
+gh release list --repo pooza/hadlar --limit 3          # 向こうの進捗（題を眺めるだけ）
+gh issue list --repo pooza/hadlar --state all --search "sort:updated-desc" --limit 15 \
+  --json number,title,state,updatedAt --jq '.[] | "hadlar#\(.number) \(.state) \(.updatedAt[:10]) \(.title)"'
 ```
 
 - 2026-11-13 から、ハドラーブロスのチャットボットを pooza/hadlar の専用セッションで並走させている（makoto2 からチャットまわりを写した）。🔴 **情報交換の基本は Issue**（片方で直したら「同じ直しが要るか」を相手のリポジトリに出し、元のコミットか PR を指す）。セッション間のメッセージはその場の質問だけ
-- 見るのは 2 つ: ①**こちらから出した依頼の状態** ②**向こうから来た依頼**（makoto2 の open Issue のうち本文が `hadlar` を指すもの・マイルストーンが空のまま放置されていないか）
+- 見るのは 3 つ: ①**こちらから出した依頼の状態** ②**向こうから来た依頼**（makoto2 の open Issue のうち本文が `hadlar` を指すもの・マイルストーンが空のまま放置されていないか）③**向こうの進捗**（2026-12-30・オーナー・#856）
+- ③ は題をざっと眺め、**こちらと同じことをしているもの（チャットまわり・自分から話しかける側・gem の安全上の更新）だけ**コメントまで読む。依頼として来ていなくても、こちらに要る直しがあれば挙げる。報告は 1〜3 行。hadlar の側も、同じことを自分の同期でしている
 - 🔴 **hadlar の作業はこちらで肩代わりしない**（答える・依頼するまで）
 - → 経緯: `docs/CLAUDE.md`「ハドラーブロス」の段落、pooza/hadlar#1
 
